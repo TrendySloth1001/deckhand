@@ -1,0 +1,69 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme/app_colors.dart';
+
+/// A row in a list. Put several in an [AppRows] inside `AppSection(padded: false)`.
+class AppRow extends StatelessWidget {
+  const AppRow({super.key, required this.title, this.subtitle, this.leading, this.trailing, this.onTap, this.chevron});
+  final String title;
+  final Widget? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  /// Shown by default when the row can be tapped.
+  final bool? chevron;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Row(children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 10)],
+              Expanded(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.t.body.copyWith(fontWeight: FontWeight.w500)),
+                  if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 2), child: DefaultTextStyle(style: context.t.caption, child: subtitle!)),
+                ]),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 8), Flexible(flex: 0, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42), child: trailing!))],
+              if (chevron ?? onTap != null) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.chevron_right, size: 17, color: context.c.fgFaint)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Rows with a hairline between them.
+class AppRows extends StatelessWidget {
+  const AppRows({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, w) in children.indexed) ...[if (i > 0) Divider(height: 1, thickness: 1, color: context.c.wellBorder), w],
+        ]),
+      );
+}
+
+/// A square tile with an icon, at the start of a row.
+class RowIcon extends StatelessWidget {
+  const RowIcon(this.icon, {super.key, this.color});
+  final IconData icon;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(color: c.control, border: Border.all(color: c.controlBorder), borderRadius: BorderRadius.circular(8)),
+      child: Icon(icon, size: 16, color: color ?? c.fgDim),
+    );
+  }
+}

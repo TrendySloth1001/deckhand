@@ -1,0 +1,198 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/theme/app_colors.dart';
+import 'buttons.dart';
+
+/// Widths at which the layout changes.
+abstract final class Breaks {
+  static const rail = 720.0, twoColumns = 1000.0, maxContent = 1180.0;
+  static bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= rail;
+}
+
+/// Every screen. Shows a title, an optional row of tabs, and a scrolling body with pull to refresh.
+class AppPage extends StatelessWidget {
+  const AppPage({
+    super.key,
+    required this.title,
+    this.titleWidget,
+    this.subtitle,
+    this.actions = const [],
+    this.tabs,
+    this.children,
+    this.body,
+    this.onRefresh,
+    this.bottomBar,
+    this.narrow = false,
+  }) : assert((children == null) != (body == null), 'Give either children or body');
+
+  final String title;
+  final Widget? titleWidget;
+
+  /// One quiet line under the title, for example the project and environment.
+  final Widget? subtitle;
+  final List<Widget> actions;
+  final AppTabs? tabs;
+
+  /// Stacked with even spacing in a scrolling list.
+  final List<Widget>? children;
+
+  /// Fills the screen instead, for logs, a terminal or a long lazy list.
+  final Widget? body;
+  final Future<void> Function()? onRefresh;
+  final Widget? bottomBar;
+
+  /// Keeps text lines short on a tablet.
+  final bool narrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final canPop = GoRouter.maybeOf(context)?.canPop() ?? Navigator.canPop(context);
+    Widget content;
+    if (body != null) {
+      content = body!;
+    } else {
+      content = ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(12, 12, 12, 32 + MediaQuery.paddingOf(context).bottom),
+        itemCount: children!.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (_, i) => children![i],
+      );
+      if (onRefresh != null) content = RefreshIndicator(onRefresh: onRefresh!, color: c.accentText, backgroundColor: c.raised, child: content);
+    }
+    return Scaffold(
+      backgroundColor: c.app,
+      appBar: AppBar(
+        backgroundColor: c.app,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        automaticallyImplyLeading: false,
+        leading: canPop ? BackButton(color: c.fgDim) : null,
+        titleSpacing: canPop ? 0 : 16,
+        centerTitle: false,
+        toolbarHeight: subtitle == null ? 52 : 62,
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(header: true, child: titleWidget ?? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.t.page.copyWith(fontSize: canPop ? 17 : 20))),
+            if (subtitle != null) DefaultTextStyle(style: context.t.caption, maxLines: 1, overflow: TextOverflow.ellipsis, child: subtitle!),
+          ],
+        ),
+        actions: [...actions, const SizedBox(width: 4)],
+        bottom: tabs ?? PreferredSize(preferredSize: const Size.fromHeight(1), child: Container(height: 1, color: c.cardBorder)),
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: body != null ? double.infinity : (narrow ? 720 : Breaks.maxContent)), child: content),
+      ),
+      bottomNavigationBar: bottomBar == null ? null : SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), child: bottomBar)),
+    );
+  }
+}
+
+class AppTab {
+  const AppTab(this.id, this.label, {this.icon, this.badge});
+  final String id;
+  final String label;
+  final IconData? icon;
+  final int? badge;
+}
+
+/// A scrolling row of sections, used in place of the website's settings sidebar.
+class AppTabs extends StatefulWidget implements PreferredSizeWidget {
+  const AppTabs({super.key, required this.tabs, required this.selected, required this.onSelect});
+  final List<AppTab> tabs;
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(45);
+
+  @override
+  State<AppTabs> createState() => _AppTabsState();
+}
+
+class _AppTabsState extends State<AppTabs> {
+  final _keys = <String, GlobalKey>{};
+
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _keys[widget.selected]?.currentContext;
+        if (ctx != null && ctx.mounted) Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 200));
+      });
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(AppTabs old) {
+    super.didUpdateWidget(old);
+    if (old.selected != widget.selected) _reveal();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Container(
+      height: 45,
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.cardBorder))),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(children: [
+          for (final t in widget.tabs)
+            Semantics(
+              key: _keys.putIfAbsent(t.id, GlobalKey.new),
+              button: true,
+              selected: t.id == widget.selected,
+              child: InkWell(
+                onTap: () => widget.onSelect(t.id),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 2, color: t.id == widget.selected ? c.accentText : Colors.transparent))),
+                  child: Row(children: [
+                    if (t.icon != null) Padding(padding: const EdgeInsets.only(right: 6), child: Icon(t.icon, size: 14, color: t.id == widget.selected ? c.accentText : c.fgFaint)),
+                    Text(t.label, style: context.t.dim.copyWith(fontWeight: FontWeight.w500, color: t.id == widget.selected ? c.fg : c.fgFaint)),
+                    if (t.badge != null && t.badge! > 0) Padding(padding: const EdgeInsets.only(left: 5), child: Text('${t.badge}', style: context.t.caption)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Cards side by side when there is room: one column on a phone, more on a tablet.
+class AppGrid extends StatelessWidget {
+  const AppGrid({super.key, required this.children, this.minWidth = 300, this.gap = 12});
+  final List<Widget> children;
+  final double minWidth;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final n = (box.maxWidth / minWidth).floor().clamp(1, 4);
+        final w = (box.maxWidth - gap * (n - 1)) / n;
+        return Wrap(spacing: gap, runSpacing: gap, children: [for (final w0 in children) SizedBox(width: w, child: w0)]);
+      });
+}
+
+/// The main buttons for a resource, pinned under the page.
+class ActionBar extends StatelessWidget {
+  const ActionBar({super.key, required this.buttons});
+  final List<AppButton> buttons;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: b)],
+      ]);
+}

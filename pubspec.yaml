@@ -1,0 +1,60 @@
+name: deckhand
+description: "Monitor and control a self-hosted Coolify from a phone. Unofficial."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.7
+
+dependencies:
+  cryptography: ^2.9.0
+  dartssh2: ^4.6.0
+  dio: ^5.12.0
+  file_picker: ^13.6.0
+  fl_chart: ^1.3.2
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.3.2
+  flutter_secure_storage: ^11.2.0
+  flutter_svg: ^2.3.0
+  go_router: ^17.5.0
+  intl: ^0.20.3
+  local_auth: ^3.0.2
+  lucide_icons_flutter: ^4.0.5
+  package_info_plus: 10.1.0
+  path_provider: ^2.1.6
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.5
+  url_launcher: ^6.3.2
+  xterm: ^4.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  shelf: ^1.4.3
+  shelf_router: ^1.1.5
+  yaml: ^3.1.4
+
+flutter:
+  # Some plugins need a newer Flutter for Swift packages, so iOS uses CocoaPods.
+  config:
+    enable-swift-package-manager: false
+  uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-400.ttf
+          weight: 400
+        - asset: assets/fonts/Geist-500.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-600.ttf
+          weight: 600
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono-400.ttf
+          weight: 400
+        - asset: assets/fonts/GeistMono-600.ttf
+          weight: 600

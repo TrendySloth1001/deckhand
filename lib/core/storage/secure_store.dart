@@ -1,0 +1,37 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// Tokens and private keys, in the phone's Keystore or Keychain.
+abstract interface class SecureStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+class DeviceSecureStore implements SecureStore {
+  const DeviceSecureStore();
+  static const _s = FlutterSecureStorage(
+    // Stays on this phone: not in iCloud Keychain, and not in a backup restored elsewhere.
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.unlocked_this_device),
+  );
+
+  @override
+  Future<String?> read(String key) => _s.read(key: key);
+  @override
+  Future<void> write(String key, String value) => _s.write(key: key, value: value);
+  @override
+  Future<void> delete(String key) => _s.delete(key: key);
+}
+
+/// For tests.
+class MemorySecureStore implements SecureStore {
+  final Map<String, String> values = {};
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
+
+final secureStoreProvider = Provider<SecureStore>((_) => const DeviceSecureStore());
