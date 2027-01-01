@@ -1,6 +1,8 @@
 import 'package:deckhand/core/auth/session.dart';
 import 'package:deckhand/core/router.dart';
 import 'package:deckhand/features/dashboard/data/overview.dart';
+import 'package:deckhand/features/shell/app_shell.dart';
+import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -61,6 +63,38 @@ void main() {
         (w) => w is Semantics && w.properties.selected == true && w.properties.label == tab,
       );
       expect(item, findsOneWidget, reason: path);
+    }
+  });
+
+  testApp('the floating bar never covers the end of a page or a message', (tester) async {
+    final mock = (await tester.runAsync(() => MockCoolify.start(speed: 50)))!;
+    addTearDown(() => tester.runAsync(mock.stop));
+    for (final (size, scale) in [(const Size(390, 844), 1.0), (const Size(320, 568), 2.0)]) {
+      final app = await openApp(tester, mock, Routes.home, size: size, textScale: scale);
+      for (final tab in ['Projects', 'Servers', 'Activity', 'More', 'Home']) {
+        await tester.tap(find.descendant(of: find.byType(FloatingBar), matching: find.text(tab)));
+        await settle(tester);
+        final top = tester.getTopLeft(find.byType(FloatingBar)).dy;
+        final list = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+        for (var i = 0; i < 20 && list.pixels < list.maxScrollExtent; i++) {
+          list.jumpTo(list.maxScrollExtent);
+          await tester.pump();
+        }
+        final texts = find.descendant(of: find.byType(AppPage), matching: find.byType(Text));
+        final last = [for (final e in texts.evaluate()) tester.getBottomLeft(find.byWidget(e.widget).last).dy];
+        expect(last.reduce((a, b) => a > b ? a : b), lessThan(top), reason: '$tab at $size');
+        expect(tester.takeException(), isNull);
+      }
+      toast(tester.element(find.byType(AppPage)), 'A message');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        tester.getBottomLeft(find.text('A message')).dy,
+        lessThan(tester.getTopLeft(find.byType(FloatingBar)).dy),
+      );
+      app.read(routerProvider).go(Routes.search);
+      await settle(tester, rounds: 4);
+      expect(find.byType(FloatingBar), findsNothing);
     }
   });
 }

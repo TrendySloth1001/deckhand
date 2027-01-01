@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -92,21 +95,103 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
 
     final atTab = _tabs.any((t) => t.$1 == location);
+    final media = MediaQuery.of(context);
+    // The bar lies over the page, so the page is told to keep this much free at its end.
+    final edge = math.max(12.0, media.padding.bottom * 0.75), taken = FloatingBar.height + edge;
+    EdgeInsets room(EdgeInsets e) => atTab ? e.copyWith(bottom: taken) : e;
     return Material(
       color: c.app,
-      child: Column(children: [
-        Expanded(child: atTab ? MediaQuery.removePadding(context: context, removeBottom: true, child: body) : body),
-        if (atTab)
-          Container(
-            decoration: BoxDecoration(color: c.card, border: Border(top: BorderSide(color: c.cardBorder))),
-            child: SafeArea(
-              top: false,
-              child: Row(children: [
-                for (final (i, t) in _tabs.indexed) Expanded(child: _BarItem(icon: t.$3, label: t.$2, selected: i == selected, onTap: () => context.go(t.$1))),
+      child: Stack(children: [
+        Positioned.fill(
+          child: MediaQuery(
+            data: media.copyWith(padding: room(media.padding), viewPadding: room(media.viewPadding)),
+            child: body,
+          ),
+        ),
+        if (atTab) ...[
+          // Rows fade out behind the bar instead of showing under and beside it.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: taken + 16,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.app.withValues(alpha: 0), c.app], stops: const [0, 0.75]),
+                ),
+              ),
+            ),
+          ),
+          Positioned(left: 12, right: 12, bottom: edge, child: FloatingBar(selected: selected, onSelect: (i) => context.go(_tabs[i].$1))),
+        ],
+      ]),
+    );
+  }
+}
+
+/// The five main tabs on a phone, in a rounded bar above the bottom edge.
+class FloatingBar extends StatelessWidget {
+  const FloatingBar({super.key, required this.selected, required this.onSelect});
+  final int selected;
+  final ValueChanged<int> onSelect;
+  static const height = 64.0;
+  static const _inset = 6.0, _radius = 22.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final shape = BorderRadius.circular(_radius);
+    return Center(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Container(
+          height: height,
+          decoration: BoxDecoration(
+            color: c.raised,
+            borderRadius: shape,
+            border: Border.all(color: c.controlBorder),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 20, offset: const Offset(0, 6))],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: shape,
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(_inset),
+              child: Stack(children: [
+                AnimatedAlign(
+                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment(-1 + 2 * selected / (_tabs.length - 1), 0),
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / _tabs.length,
+                    heightFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: c.accentTint, borderRadius: BorderRadius.circular(_radius - _inset)),
+                    ),
+                  ),
+                ),
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final (i, t) in _tabs.indexed)
+                    Expanded(
+                      child: _BarItem(
+                        icon: t.$3,
+                        label: t.$2,
+                        selected: i == selected,
+                        onTap: () {
+                          if (i != selected) HapticFeedback.selectionClick();
+                          onSelect(i);
+                        },
+                      ),
+                    ),
+                ]),
               ]),
             ),
           ),
-      ]),
+        ),
+      ),
     );
   }
 }
@@ -125,19 +210,17 @@ class _BarItem extends StatelessWidget {
       button: true,
       selected: selected,
       child: InkWell(
+        borderRadius: BorderRadius.circular(FloatingBar._radius - FloatingBar._inset),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 20, color: selected ? c.accentText : c.fgFaint),
-            const SizedBox(height: 3),
-            // Large text settings would push five labels out of the bar.
-            MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.3,
-              child: Text(label, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: TextStyle(fontFamily: 'Geist', fontSize: 11, fontWeight: FontWeight.w500, color: selected ? c.fg : c.fgFaint)),
-            ),
-          ]),
-        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, size: 20, color: selected ? c.accentText : c.fgDim),
+          const SizedBox(height: 3),
+          // Large text settings would push five labels out of the bar.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.2,
+            child: Text(label, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: TextStyle(fontFamily: 'Geist', fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? c.fg : c.fgDim)),
+          ),
+        ]),
       ),
     );
   }
