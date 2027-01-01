@@ -4,6 +4,7 @@ import 'package:deckhand/features/dashboard/data/attention.dart';
 import 'package:deckhand/features/dashboard/data/deployments.dart';
 import 'package:deckhand/features/dashboard/data/overview.dart';
 import 'package:deckhand/features/dashboard/widgets/server_rows.dart';
+import 'package:deckhand/features/shared_resource/shared_resource.dart';
 import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +67,22 @@ void main() {
     expect(find.text('storefront'), findsNothing);
     await tapAndSettle(tester, find.text('Projects'));
     expect(find.text('Empty project'), findsOneWidget);
+  });
+
+  testApp('stopped apps are behind a button, and searching finds them too', (tester) async {
+    final mock = await startMock(tester);
+    await openApp(tester, mock, Routes.apps, size: const Size(390, 3000));
+    expect(find.text('newsletter'), findsNothing);
+    expect(find.text('guides'), findsNothing);
+    // It crashes, which must stay in sight.
+    expect(find.text('stock-importer'), findsOneWidget);
+    await tapAndSettle(tester, find.textContaining(RegExp(r'^Show \d+ stopped$')));
+    expect(find.text('newsletter'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Hide stopped'));
+    expect(find.text('newsletter'), findsNothing);
+    await tester.enterText(find.byType(EditableText), 'newsletter');
+    await settle(tester);
+    expect(find.widgetWithText(ResourceTile, 'newsletter'), findsOneWidget);
   });
 
   testApp('home shows a running deployment and can cancel it', (tester) async {

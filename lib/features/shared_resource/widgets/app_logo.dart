@@ -69,8 +69,8 @@ class AppLogo extends ConsumerWidget {
     final inner = logo.fills ? size : size * 0.68;
     return LogoTile(
       size: size,
-      // Most logos are drawn for a light page.
-      color: Colors.white,
+      // Most logos are drawn for a light page, and some for a dark one.
+      color: logo.pale ? const Color(0xFF18181B) : Colors.white,
       child: logo.isSvg
           ? SvgPicture.memory(logo.bytes, width: inner, height: inner, errorBuilder: (_, _, _) => letter)
           : Image.memory(

@@ -4,6 +4,7 @@ import 'old_keys.dart';
 import 'phone_key.dart';
 import 'ssh.dart';
 import 'ssh_commands.dart';
+import 'ssh_connector.dart';
 import 'ssh_pool.dart';
 import 'ssh_setup.dart';
 
@@ -23,6 +24,20 @@ class SshLogin {
     await _ref.read(sshSetupProvider(_serverUuid).notifier).markWorking(setup);
     // Signed out and back in: this server is in use again, so it isn't one to clean up.
     await _dropOld(setup);
+  }
+
+  /// Allows this phone's key on the server with the password of its user, which is used once and not kept.
+  Future<void> allowKey(String password) async {
+    final setup = await _ref.read(sshSetupProvider(_serverUuid).future), trusted = setup?.hostKey;
+    if (setup == null || trusted == null) throw notSetUp;
+    await _ref
+        .read(sshConnectorProvider)
+        .allowKey(
+          setup.target,
+          trusted: trusted,
+          key: await _ref.read(phoneKeysProvider).loadOrCreate(),
+          password: password,
+        );
   }
 
   Future<void> _dropOld(SshSetup? setup) async {

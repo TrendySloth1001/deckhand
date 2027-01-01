@@ -27,6 +27,10 @@ class TinyServer {
   /// The keys that may log in, in SSH's own form, base64.
   final allowed = <String>{};
 
+  /// The password that may log in, when there is one.
+  String? password;
+  int exitCode = 4;
+
   /// What happened, for the tests to look at.
   final logins = <String>[];
   final commands = <String>[];
@@ -67,7 +71,7 @@ class TinyServer {
               SSHEd25519Signature.decode(r.signature!),
             );
         send(
-          signed
+          signed || (password != null && r.password == password)
               ? SSH_Message_Userauth_Success()
               : SSH_Message_Userauth_Failure(methodsLeft: ['publickey', 'password'], partialSuccess: false),
         );
@@ -108,7 +112,7 @@ class TinyServer {
         commands.add(r.command!);
         if (size != null || r.command == 'hang') return;
         _say(send, id, 'out of ${r.command}');
-        _finish(send, id, 4);
+        _finish(send, id, exitCode);
       case 'shell':
         _say(send, id, 'welcome\r\n');
     }

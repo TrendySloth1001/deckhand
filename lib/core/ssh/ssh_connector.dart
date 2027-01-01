@@ -37,6 +37,10 @@ abstract interface class SshConnector {
 
   /// Logs in, but only if the server proves itself with [trusted]. Throws [SshException].
   Future<SshConnection> connect(SshTarget target, {required HostKey trusted, required PhoneKey key});
+
+  /// Logs in once with a [password], only if the server proves itself with [trusted], and allows [key] there.
+  /// The password is not kept.
+  Future<void> allowKey(SshTarget target, {required HostKey trusted, required PhoneKey key, required String password});
 }
 
 abstract interface class SshConnection {

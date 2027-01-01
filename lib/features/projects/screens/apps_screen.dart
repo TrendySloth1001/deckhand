@@ -40,6 +40,7 @@ class AppsScreen extends ConsumerStatefulWidget {
 
 class _AppsScreenState extends ConsumerState<AppsScreen> {
   String _query = '';
+  bool _stopped = false;
   late _Show _show = _Show.values.asNameMap()[widget.show] ?? _Show.apps;
 
   Future<void> _refresh() {
@@ -49,6 +50,12 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
       ..invalidate(resourcesJsonProvider);
     return ref.read(resourceItemsProvider.future);
   }
+
+  /// Stopped ones are only shown when asked for: with the button, by searching, or with the filter for them.
+  /// What crashes or is unhealthy isn't stopped, and always shows.
+  bool get _showsStopped => _stopped || _query.trim().isNotEmpty || _show == _Show.trouble;
+
+  static bool _isStopped(ResourceItem r) => r.status.label == 'Stopped' || r.status.label == 'Paused';
 
   /// Name of the project and its resources. Without a name as long as it isn't known.
   List<(String?, List<ResourceItem>)> _groups(List<ResourceItem> all) {
@@ -109,27 +116,50 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
             ),
           ),
           data: (all) {
-            final groups = _groups(all);
+            final found = _groups(all);
+            final stopped = all.where((r) => _show.has(r) && _isStopped(r)).length;
+            final groups = [
+              for (final (project, list) in found)
+                if (_showsStopped || !list.every(_isStopped)) (project, list),
+            ];
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SearchField(hint: 'Search apps and projects', onChanged: (v) => setState(() => _query = v)),
                 const SizedBox(height: Gap.xs),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: PickButton<_Show>(
-                    title: 'Show',
-                    icon: LucideIcons.listFilter,
-                    options: [for (final s in _Show.values) Option(s, s.label)],
-                    value: _show,
-                    onChanged: (v) => setState(() => _show = v),
-                  ),
+                Wrap(
+                  spacing: Gap.xs,
+                  runSpacing: Gap.xs,
+                  children: [
+                    PickButton<_Show>(
+                      title: 'Show',
+                      icon: LucideIcons.listFilter,
+                      options: [for (final s in _Show.values) Option(s, s.label)],
+                      value: _show,
+                      onChanged: (v) => setState(() => _show = v),
+                    ),
+                    if (stopped > 0 && _query.trim().isEmpty && _show != _Show.trouble)
+                      AppButton(
+                        _stopped ? 'Hide stopped' : 'Show $stopped stopped',
+                        icon: _stopped ? LucideIcons.eyeOff : LucideIcons.eye,
+                        onPressed: () {
+                          setState(() => _stopped = !_stopped);
+                          return null;
+                        },
+                      ),
+                  ],
                 ),
                 if (groups.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: Gap.m),
                     child: _show == _Show.trouble && _query.isEmpty
                         ? const EmptyState(icon: LucideIcons.circleCheck, title: 'Everything is running')
+                        : found.isNotEmpty
+                        ? const EmptyState(
+                            icon: LucideIcons.circlePause,
+                            title: 'Nothing is running',
+                            text: 'Use the button above to see what is stopped.',
+                          )
                         : const EmptyState(
                             icon: LucideIcons.searchX,
                             title: 'Nothing matches',
@@ -147,11 +177,12 @@ class _AppsScreenState extends ConsumerState<AppsScreen> {
                       child: AppRows(
                         children: [
                           for (final r in list)
-                            ResourceTile(
-                              r,
-                              key: ValueKey(r.uuid),
-                              onChanged: () => ref.invalidate(resourcesJsonProvider),
-                            ),
+                            if (_showsStopped || !_isStopped(r))
+                              ResourceTile(
+                                r,
+                                key: ValueKey(r.uuid),
+                                onChanged: () => ref.invalidate(resourcesJsonProvider),
+                              ),
                         ],
                       ),
                     ),

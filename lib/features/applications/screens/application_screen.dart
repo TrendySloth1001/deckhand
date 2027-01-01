@@ -48,11 +48,11 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
     }
   }
 
-  /// The first three have a button of their own, and the rest are in a menu.
+  /// The first four are in the list on the details page, and the rest are in a menu.
   static List<(String, String, IconData)> _sections(AppInfo app) => [
     ('logs', 'Logs', LucideIcons.scrollText),
-    ('deployments', 'Deploys', LucideIcons.rocket),
-    ('environment', 'Variables', LucideIcons.braces),
+    ('deployments', 'Deployments', LucideIcons.rocket),
+    ('environment', 'Environment variables', LucideIcons.braces),
     ('settings', 'Settings', LucideIcons.slidersHorizontal),
     ('containers', 'Containers and usage', LucideIcons.activity),
     ('storage', 'Storage', LucideIcons.hardDrive),
@@ -66,18 +66,26 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
 
   Widget _shortcuts(AppInfo app, ResourceRef resource) {
     final all = _sections(app);
-    return ShortcutBar([
-      for (final (i, (id, label, icon)) in all.take(3).indexed) ...[
-        Shortcut(label, icon, () => _open(id)),
-        if (i == 0) Shortcut('Console', LucideIcons.squareTerminal, () => openConsole(context, resource)),
-      ],
+    Shortcut open(int i, String detail) => Shortcut(all[i].$2, all[i].$3, detail, () => _open(all[i].$1));
+    return ShortcutList([
+      open(0, 'What the app prints while it runs'),
+      Shortcut(
+        'Console',
+        LucideIcons.squareTerminal,
+        'Type commands inside its container',
+        () => openConsole(context, resource),
+      ),
+      open(1, 'History, build logs and rolling back'),
+      open(2, 'Keys and values the app reads'),
+      open(3, 'Build, domains, limits and more'),
       Shortcut(
         'More',
         LucideIcons.ellipsis,
+        'Usage, storage, tasks, DNS and security',
         () => showActions(
           context,
           title: app.name,
-          actions: [for (final (id, label, icon) in all.skip(3)) SheetAction(label, icon, () => _open(id))],
+          actions: [for (final (id, label, icon) in all.skip(4)) SheetAction(label, icon, () => _open(id))],
         ),
       ),
     ]);
@@ -168,12 +176,7 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
 }
 
 /// Full names, for the top of a page.
-const _titles = {
-  'deployments': 'Deployments',
-  'environment': 'Environment variables',
-  'containers': 'Containers',
-  'manage': 'Manage',
-};
+const _titles = {'containers': 'Containers', 'manage': 'Manage'};
 
 /// Status, then the project and environment. When there is little room the project is cut first,
 /// because production or staging is what you need to see before you deploy or stop.

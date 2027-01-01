@@ -90,18 +90,49 @@ class _SetupState extends ConsumerState<_Setup> {
     );
   }
 
-  Future<void> _connect() => _try(() async {
-    if (widget.setup == null) await _save(const {});
-    if (widget.setup?.hostKey == null) {
+  Future<void> _connect([String? password]) => _try(() async {
+    if (widget.setup == null && password == null) await _save(const {});
+    final setup = await ref.read(sshSetupProvider(_uuid).future);
+    if (setup?.hostKey == null) {
       final seen = await _setup.readHostKey();
       if (!mounted || !await confirmHostKey(context, widget.server, seen)) return null;
       await _setup.trust(seen);
     }
+    if (password != null) await ref.read(sshLoginProvider(_uuid)).allowKey(password);
     // A connection that is still open would hide a problem with making a new one.
     ref.read(sshConnectionProvider(_uuid)).reset();
     await ref.read(sshLoginProvider(_uuid)).check();
     return 'SSH works';
   });
+
+  /// The short way: the address and the password in one form, and the phone's key is added to the server.
+  Future<void> _withPassword() async {
+    final t = widget.target;
+    String? password;
+    final ok = await showFormSheet(
+      context,
+      title: 'Set up with a password',
+      subtitle: "Used once to add this phone's key to the server. It isn't saved.",
+      fields: [
+        ..._fields,
+        const FieldSpec(
+          'password',
+          'Password',
+          kind: FieldKind.secret,
+          required: true,
+          help: 'Of this user on the server, not of Coolify.',
+        ),
+      ],
+      initial: {'host': t.host, 'port': t.port, 'user': t.user},
+      changesOnly: false,
+      saveLabel: 'Continue',
+      onSave: (v) async {
+        await _save(v);
+        password = '${v['password']}';
+      },
+    );
+    if (ok && password != null && mounted) await _connect(password);
+  }
 
   Future<void> _reviewKey() => _try(() async {
     final old = widget.setup!.hostKey!;
@@ -165,7 +196,17 @@ class _SetupState extends ConsumerState<_Setup> {
                   AppButton('Open terminal', icon: LucideIcons.terminal, kind: ButtonKind.primary, onPressed: _open),
               ],
             )
-          : AppButton('Connect', icon: LucideIcons.plug, kind: ButtonKind.primary, expand: true, onPressed: _connect),
+          : ActionBar(
+              buttons: [
+                AppButton('Connect', onPressed: _connect),
+                AppButton(
+                  'Use a password',
+                  icon: LucideIcons.keyRound,
+                  kind: ButtonKind.primary,
+                  onPressed: _withPassword,
+                ),
+              ],
+            ),
       children: [
         if (_problem != null)
           Callout(
@@ -226,9 +267,9 @@ class _SetupState extends ConsumerState<_Setup> {
         for (final (i, line) in const [
           "Coolify's own terminal doesn't accept apps, so this phone connects to the server itself, over SSH. "
               'It is used for terminals and for live usage.',
-          'Check the address below. Your phone must be able to reach it.',
-          "Run the command on the server once. It allows this phone's key.",
-          "Tap Connect, and compare the server's fingerprint.",
+          "Tap Use a password, and enter the server's address, user and password.",
+          "Compare the server's fingerprint. The phone's key is then added, and the password is forgotten.",
+          'Or without a password: run the command below on the server, and tap Connect.',
         ].indexed)
           Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : 6),

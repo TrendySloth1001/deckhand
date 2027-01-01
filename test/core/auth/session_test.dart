@@ -49,7 +49,10 @@ void main() {
     store = ShakyStore();
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    app = ProviderContainer(retry: (_, _) => null, overrides: [secureStoreProvider.overrideWithValue(store), prefsProvider.overrideWithValue(prefs)]);
+    app = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [secureStoreProvider.overrideWithValue(store), prefsProvider.overrideWithValue(prefs)],
+    );
     addTearDown(app.dispose);
   });
 

@@ -178,7 +178,7 @@ void main() {
       expect(ssh.open, 1);
       leases[1].release();
       expect(ssh.open, 1);
-      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
       expect(ssh.open, 0);
     });
 

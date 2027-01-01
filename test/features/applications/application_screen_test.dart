@@ -1,3 +1,6 @@
+import 'package:deckhand/core/device/logos.dart';
+import 'package:deckhand/core/device/site_view.dart';
+import 'package:deckhand/features/applications/widgets/site_preview.dart';
 import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -39,6 +42,42 @@ void main() {
     });
   }
 
+  testWidgets('a website that runs has a preview, and an app without a page has none', (tester) async {
+    final seen = <Uri>[];
+    debugLogos = {};
+    debugTech = {'shop.example.com': 'nextjs'};
+    debugSiteView = (page) {
+      seen.add(page);
+      return const Text('the page');
+    };
+    addTearDown(() {
+      debugLogos = null;
+      debugTech = {};
+      debugSiteView = null;
+    });
+    final t = await AppTester.start(tester, appPath('appcheckout'));
+    expect(find.byType(SitePreview), findsNothing);
+    t.container.read(routerProvider).go(appPath('appstorefront'));
+    await settle(tester);
+    expect(find.text('the page'), findsOneWidget);
+    expect(seen.first.toString(), 'https://shop.example.com');
+    await t.close();
+  });
+
+  test('a preview stays on its own website, over https', () {
+    final home = Uri.parse('https://shop.example.com');
+    for (final (next, stays) in [
+      ('https://shop.example.com/login', true),
+      ('https://www.shop.example.com/', true),
+      ('http://shop.example.com/', false),
+      ('https://example.com/', false),
+      ('https://shop.example.com.evil.test/', false),
+      ('intent://shop.example.com', false),
+    ]) {
+      expect(staysOnSite(home, Uri.parse(next)), stays, reason: next);
+    }
+  });
+
   appTest('the buttons are words, and the menu has the rest', appPath('appstorefront'), (tester, t) async {
     final bar = tester.widget<ActionBar>(find.byType(ActionBar));
     expect(
@@ -62,20 +101,20 @@ void main() {
       expect(find.textContaining(text), findsWidgets, reason: section);
       await t.tap(find.byType(BackButton));
       await settle(tester);
-      expect(find.byType(ShortcutBar), findsOneWidget, reason: section);
+      expect(find.byType(ShortcutList), findsOneWidget, reason: section);
     }
 
     for (final (label, text) in [
       ('Logs', 'storefront'),
-      ('Deploys', 'History'),
-      ('Variables', 'Environment variables'),
+      ('Deployments', 'History'),
+      ('Environment variables', 'Environment variables'),
+      ('Settings', 'Build & deploy'),
     ]) {
-      await t.tap(find.descendant(of: find.byType(ShortcutBar), matching: find.text(label)));
+      await t.tap(find.descendant(of: find.byType(ShortcutList), matching: find.text(label)));
       await settle(tester);
       await check(label, text);
     }
     for (final (label, text) in [
-      ('Settings', 'Build & deploy'),
       ('Containers and usage', 'Containers'),
       ('Storage', 'Storage'),
       ('Scheduled tasks', 'Scheduled tasks'),
@@ -85,7 +124,7 @@ void main() {
       ('Security', 'Vulnerabilities'),
       ('Tags, move and delete', 'Delete'),
     ]) {
-      await t.tap(find.descendant(of: find.byType(ShortcutBar), matching: find.text('More')));
+      await t.tap(find.descendant(of: find.byType(ShortcutList), matching: find.text('More')));
       await settle(tester);
       await t.tap(find.descendant(of: find.byType(SheetBody), matching: find.text(label)));
       await settle(tester);

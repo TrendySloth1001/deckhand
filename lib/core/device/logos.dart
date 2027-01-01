@@ -8,15 +8,21 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'logo_check.dart';
 import 'phone_channel.dart';
+
+export 'logo_check.dart' show plainSvg;
 
 /// The icon of a website.
 class Logo {
-  Logo(this.bytes, {required this.fills});
+  Logo(this.bytes, {required this.fills, this.pale = false});
   final Uint8List bytes;
 
   /// Made to fill a tile, as icons for a phone's home screen are. Others get some room around them.
   final bool fills;
+
+  /// Drawn in white or nearly, for a dark page.
+  final bool pale;
 
   late final bool isSvg = _kind(bytes) == 'svg';
 }
@@ -24,17 +30,24 @@ class Logo {
 /// What a website says about itself.
 @immutable
 class SiteLook {
-  const SiteLook({this.logo, this.tech});
+  const SiteLook({this.logo, this.tech, this.isPage = false});
   final Logo? logo;
 
   /// What it is made with, by the name of its picture in assets/tech, such as `nextjs`.
   final String? tech;
+
+  /// Answers with a page for people, and not with data.
+  final bool isPage;
 }
 
 /// The look of the website at a host name, or at the address of a picture. Kept on the phone for a week.
 final siteLookProvider = FutureProvider.family<SiteLook, String>((ref, host) {
   if (debugLogos case final given?) {
-    return SiteLook(logo: given[host] ?? given[host.split('/').last.split('.').first], tech: debugTech[host]);
+    return SiteLook(
+      logo: given[host] ?? given[host.split('/').last.split('.').first],
+      tech: debugTech[host],
+      isPage: debugTech.containsKey(host),
+    );
   }
   // Tests and a computer don't go looking on the internet.
   return hasPhoneChannel ? _queue.run(() => _stored(host)) : const SiteLook();
@@ -42,7 +55,7 @@ final siteLookProvider = FutureProvider.family<SiteLook, String>((ref, host) {
 
 /// Where a Coolify keeps the logos of the databases and services it knows. Also works as a key for [siteLookProvider].
 List<String> brandAddresses(String baseUrl, String brand) => [
-  for (final ending in const ['svg', 'png']) '$baseUrl/svgs/${Uri.encodeComponent(brand)}.$ending',
+  for (final ending in const ['svg', 'png', 'webp']) '$baseUrl/svgs/${Uri.encodeComponent(brand)}.$ending',
 ];
 
 /// The name Coolify files a Docker image's logo under, or null for an image that is someone's own.
@@ -103,7 +116,7 @@ Future<Directory> _folder() async => Directory('${(await getApplicationCacheDire
 Future<SiteLook> _stored(String host) async {
   File? file;
   try {
-    file = File('${(await _folder()).path}/2-${sha256.convert(utf8.encode(host))}');
+    file = File('${(await _folder()).path}/4-${sha256.convert(utf8.encode(host))}');
     final about = await file.stat();
     if (about.type == FileSystemEntityType.file) {
       final saved = unpackLook(await file.readAsBytes());
@@ -115,8 +128,8 @@ Future<SiteLook> _stored(String host) async {
     // Read from the website below.
   }
   final look = host.contains('://')
-      ? SiteLook(logo: await fetchPicture(Uri.parse(host)))
-      : await fetchLook(Uri.https(host, '/'));
+      ? SiteLook(logo: await fetchPicture(Uri.parse(host), check: checkLogo))
+      : await fetchLook(Uri.https(host, '/'), check: checkLogo);
   try {
     await file?.parent.create(recursive: true);
     await file?.writeAsBytes(packLook(look));
@@ -126,30 +139,43 @@ Future<SiteLook> _stored(String host) async {
   return look;
 }
 
-/// As a file: whether the logo fills its tile, the length of the technology's name, that name, and the logo.
+/// As a file: whether the logo fills its tile (1) and is pale (2) and there is a page (4), the length of the technology's name, that name, and the logo.
 @visibleForTesting
 List<int> packLook(SiteLook look) {
   final tech = ascii.encode(look.tech ?? '');
-  return [look.logo?.fills ?? false ? 1 : 0, tech.length, ...tech, ...?look.logo?.bytes];
+  final logo = look.logo;
+  return [
+    (logo?.fills ?? false ? 1 : 0) + (logo?.pale ?? false ? 2 : 0) + (look.isPage ? 4 : 0),
+    tech.length,
+    ...tech,
+    ...?look.logo?.bytes,
+  ];
 }
 
 @visibleForTesting
 SiteLook unpackLook(Uint8List b) {
   final end = 2 + b[1];
   return SiteLook(
+    isPage: b.first & 4 == 4,
     tech: end == 2 ? null : ascii.decode(b.sublist(2, end)),
-    logo: b.length == end ? null : Logo(b.sublist(end), fills: b.first == 1),
+    logo: b.length == end ? null : Logo(b.sublist(end), fills: b.first & 1 == 1, pale: b.first & 2 == 2),
   );
 }
 
 /// Reads [page], what it is made with, and its best icon, all from that one website. Sends nothing but the plain
 /// requests: no token and no cookies.
-Future<SiteLook> fetchLook(Uri page) async => await _with((client) => _fetch(client, page)) ?? const SiteLook();
+/// An icon that [check] gives null for is passed over.
+Future<SiteLook> fetchLook(Uri page, {LogoCheck? check}) async =>
+    await _with((client) => _fetch(client, page, check)) ?? const SiteLook();
+
+typedef LogoCheck = Future<Logo?> Function(Logo logo);
 
 /// Reads the picture at [at] itself.
-Future<Logo?> fetchPicture(Uri at) => _with((client) async {
+Future<Logo?> fetchPicture(Uri at, {LogoCheck? check}) => _with((client) async {
   final got = await _get(client, at, max: 400 * 1024);
-  return got != null && _usable(got.$2) ? Logo(got.$2, fills: false) : null;
+  if (got == null || !_usable(got.$2)) return null;
+  final logo = Logo(plainSvg(got.$2), fills: false);
+  return check == null ? logo : await check(logo);
 });
 
 Future<T?> _with<T>(Future<T?> Function(HttpClient client) read) async {
@@ -163,13 +189,15 @@ Future<T?> _with<T>(Future<T?> Function(HttpClient client) read) async {
   }
 }
 
-Future<SiteLook> _fetch(HttpClient client, Uri page) async {
+Future<SiteLook> _fetch(HttpClient client, Uri page, LogoCheck? check) async {
   final icons = <({Uri at, bool fills})>[];
   final said = <String, String>{};
   String? tech;
+  var isPage = false;
   if (await _get(client, page, max: 800 * 1024, cut: true, said: said) case (final at, final body)?) {
     final html = utf8.decode(body, allowMalformed: true);
     icons.addAll(findIcons(html, at));
+    isPage = (said['content-type'] ?? '').contains('text/html');
     tech = techOf(said, html);
   } else {
     tech = techOf(said, '');
@@ -178,9 +206,12 @@ Future<SiteLook> _fetch(HttpClient client, Uri page) async {
   icons.add((at: page.resolve('/favicon.ico'), fills: false));
   for (final icon in icons.take(5)) {
     final got = await _get(client, icon.at, max: 400 * 1024);
-    if (got != null && _usable(got.$2)) return SiteLook(logo: Logo(got.$2, fills: icon.fills), tech: tech);
+    if (got == null || !_usable(got.$2)) continue;
+    final found = Logo(plainSvg(got.$2), fills: icon.fills);
+    final logo = check == null ? found : await check(found);
+    if (logo != null) return SiteLook(logo: logo, tech: tech, isPage: isPage);
   }
-  return SiteLook(tech: tech);
+  return SiteLook(tech: tech, isPage: isPage);
 }
 
 /// What a website is made with, from the traces that frameworks leave. Null when there are none: it is never guessed.
@@ -218,7 +249,10 @@ List<({Uri at, bool fills})> findIcons(String html, Uri page) {
   final found = <({Uri at, bool fills, int rank})>[];
   for (final tag in RegExp('<link\\b[^>]*>', caseSensitive: false).allMatches(html)) {
     final parts = {
-      for (final m in RegExp('([a-z-]+)\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', caseSensitive: false).allMatches(tag[0]!))
+      for (final m in RegExp(
+        '([a-z-]+)\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))',
+        caseSensitive: false,
+      ).allMatches(tag[0]!))
         m[1]!.toLowerCase(): m[2] ?? m[3] ?? m[4] ?? '',
     };
     final rel = (parts['rel'] ?? '').toLowerCase().split(RegExp(r'\s+'));
@@ -234,7 +268,15 @@ List<({Uri at, bool fills})> findIcons(String html, Uri page) {
     if (!_sameSite(at, page)) continue;
     final svg = parts['type'] == 'image/svg+xml' || at.path.endsWith('.svg');
     final size = int.tryParse(RegExp(r'^\d+').stringMatch(parts['sizes'] ?? '') ?? '') ?? 0;
-    found.add((at: at, fills: apple, rank: apple ? 1000000 : svg ? 100000 : size));
+    found.add((
+      at: at,
+      fills: apple,
+      rank: apple
+          ? 1000000
+          : svg
+          ? 100000
+          : size,
+    ));
   }
   found.sort((a, b) => b.rank.compareTo(a.rank));
   return [for (final f in found) (at: f.at, fills: f.fills)];
@@ -247,7 +289,13 @@ bool _sameSite(Uri a, Uri b) {
 }
 
 /// The final address and what is there. [said] gets the headers, also of an answer that is an error. With [cut], a longer answer is used up to [max]; otherwise it is refused.
-Future<(Uri, Uint8List)?> _get(HttpClient client, Uri start, {required int max, bool cut = false, Map<String, String>? said}) async {
+Future<(Uri, Uint8List)?> _get(
+  HttpClient client,
+  Uri start, {
+  required int max,
+  bool cut = false,
+  Map<String, String>? said,
+}) async {
   var at = start;
   for (var hop = 0; hop < 4; hop++) {
     final request = await client.getUrl(at);

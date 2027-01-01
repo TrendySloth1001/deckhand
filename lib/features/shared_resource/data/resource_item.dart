@@ -123,7 +123,8 @@ class ResourceItem {
       build: switch (j.str('build_pack')) {
         'dockerfile' || 'dockercompose' || 'dockerimage' => 'docker',
         'static' => 'nginx',
-        _ => null,
+        // Every service is a set of Docker containers.
+        _ => kind == ResourceKind.service ? 'docker' : null,
       },
       domain:
           (j.str('fqdn') ??

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/device/logos.dart';
+import '../../../core/device/site_view.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
@@ -12,6 +14,7 @@ import '../data/repository.dart';
 import '../routes.dart';
 import '../widgets/deployment_row.dart';
 import '../widgets/links.dart';
+import '../widgets/site_preview.dart';
 
 const buildPackNames = {
   'railpack': 'Railpack',
@@ -45,7 +48,7 @@ class OverviewTab extends ConsumerWidget {
             tone: Tone.warning,
             action: AppButton('Open logs', onPressed: () => onTab('logs')),
           ),
-        _Summary(app),
+        _Top(app),
         shortcuts,
         AppGrid(
           minWidth: 420,
@@ -60,6 +63,41 @@ class OverviewTab extends ConsumerWidget {
 }
 
 const _latest = (page: 0, size: 1);
+
+/// The status, and the website itself when there is one to see. Side by side where there is room.
+class _Top extends ConsumerWidget {
+  const _Top(this.app);
+  final AppInfo app;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // An app that is only a path of a website, such as an API, has no page of its own.
+    final url = app.allDomains.where(ownsSite).firstOrNull;
+    final running = ResourceStatus.parse(app.status).running;
+    final shows =
+        url != null &&
+        running &&
+        canShowSites &&
+        (ref.watch(siteLookProvider(siteHost(url) ?? '')).value?.isPage ?? false);
+    if (!shows) return _Summary(app);
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= 700
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: Gap.m,
+              children: [
+                Expanded(child: _Summary(app)),
+                SizedBox(width: 340, child: SitePreview(url)),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Gap.m,
+              children: [_Summary(app), SitePreview(url)],
+            ),
+    );
+  }
+}
 
 class _Summary extends ConsumerWidget {
   const _Summary(this.app);

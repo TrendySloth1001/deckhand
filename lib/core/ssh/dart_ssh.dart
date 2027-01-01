@@ -6,6 +6,7 @@ import 'package:dartssh2/dartssh2.dart';
 
 import 'phone_key.dart';
 import 'ssh.dart';
+import 'ssh_commands.dart';
 import 'ssh_connector.dart';
 
 /// No SHA-1, no CBC, no finite-field key exchange. AES-GCM comes first because the Terrapin attack
@@ -92,14 +93,53 @@ class DartSshConnector implements SshConnector {
   }
 
   @override
-  Future<SshConnection> connect(SshTarget target, {required HostKey trusted, required PhoneKey key}) async {
+  Future<SshConnection> connect(SshTarget target, {required HostKey trusted, required PhoneKey key}) async =>
+      _DartConnection(await _login(target, trusted, key: key));
+
+  @override
+  Future<void> allowKey(
+    SshTarget target, {
+    required HostKey trusted,
+    required PhoneKey key,
+    required String password,
+  }) async {
+    final connection = _DartConnection(await _login(target, trusted, password: password));
+    try {
+      final r = await connection.run(allowKeyCommand(key.publicKey));
+      if (r.exitCode != 0) {
+        throw const SshException(
+          SshErrorKind.refused,
+          "The password works, but the server didn't let Deckhand add the key.",
+        );
+      }
+    } finally {
+      connection.close();
+    }
+  }
+
+  /// With either a key or a password. The server's own key is checked before either is used.
+  Future<SSHClient> _login(SshTarget target, HostKey trusted, {PhoneKey? key, String? password}) async {
     var changed = false;
+    // A second try with the same password would only count as another wrong one.
+    final tried = <String>{};
+    String? once() => password != null && tried.add(password) ? password : null;
     final client = SSHClient(
       await _dial(target),
       username: target.user,
       algorithms: strongAlgorithms(known: trusted.type),
-      identities: [key.identity],
-      preferredAuthMethods: const [SSHAuthMethod.publicKey],
+      identities: [?key?.identity],
+      onPasswordRequest: password == null ? null : once,
+      // Some servers ask for the password as a question. Anything else, such as a code, isn't answered.
+      onUserInfoRequest: password == null
+          ? null
+          : (r) {
+              if (r.prompts.isEmpty) return const [];
+              final p = r.prompts.length == 1 && !r.prompts.single.echo ? once() : null;
+              return p == null ? null : [p];
+            },
+      preferredAuthMethods: password == null
+          ? const [SSHAuthMethod.publicKey]
+          : const [SSHAuthMethod.password, SSHAuthMethod.keyboardInteractive],
       keepAliveInterval: null,
       handshakeTimeout: _patience,
       authTimeout: _patience,
@@ -119,9 +159,16 @@ class DartSshConnector implements SshConnector {
           "This server's key has changed, so Deckhand did not connect. Open its SSH settings to review the new key.",
         );
       }
+      if (password != null && e is SSHAuthFailError) {
+        throw SshException(
+          SshErrorKind.refused,
+          "The server didn't accept this password for ${target.user}. Some servers don't allow passwords at all: "
+          'then run the command below on the server.',
+        );
+      }
       throw _explain(e, target);
     }
-    return _DartConnection(client);
+    return client;
   }
 
   static SshException _explain(Object? e, SshTarget t) {

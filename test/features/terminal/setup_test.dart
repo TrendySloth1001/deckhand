@@ -50,6 +50,28 @@ void main() {
     expect((await b.setup(mainServer))!.ready, isTrue);
   });
 
+  terminalTest('with a password, the key is added to the server and the password is not kept', (b) async {
+    b.ssh.allowedKeys = {};
+    await b.go(TerminalPaths.setup(mainServer));
+    Future<void> enter(String password) async {
+      await b.tap('Use a password');
+      await b.tester.enterText(find.byType(TextField).first, 'ssh.example.com');
+      await b.tester.enterText(find.byType(TextField).last, password);
+      await b.tap('Continue');
+    }
+
+    await enter('wrong');
+    // Nothing is sent before the server is confirmed.
+    expect(b.ssh.passwords, isEmpty);
+    await b.tap('Trust it');
+    expect(find.textContaining("didn't accept this password"), findsOneWidget);
+    await enter('right');
+    final setup = (await b.setup(mainServer))!;
+    expect((setup.ready, setup.target.host), (true, 'ssh.example.com'));
+    expect(setup.encode(), isNot(contains('right')));
+    expect(b.ssh.passwords, ['wrong', 'right']);
+  });
+
   terminalTest('the address is edited behind a button, and checked', (b) async {
     await b.go(TerminalPaths.setup(mainServer));
     await b.tap('Edit');

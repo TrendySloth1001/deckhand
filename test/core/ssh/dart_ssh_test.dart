@@ -6,6 +6,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:deckhand/core/ssh/dart_ssh.dart';
 import 'package:deckhand/core/ssh/phone_key.dart';
 import 'package:deckhand/core/ssh/ssh.dart';
+import 'package:deckhand/core/ssh/ssh_commands.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'tiny_server.dart';
@@ -65,6 +66,25 @@ void main() {
     server.allowed.clear();
     await expectLater(connector.connect(target, trusted: trusted, key: key), fails(SshErrorKind.refused));
     expect(server.logins, ['deploy publickey']);
+  });
+
+  test('adds the key with a password, which is tried once and only on the right server', () async {
+    final trusted = await connector.readHostKey(target);
+    Future<void> allow(String password) => connector.allowKey(target, trusted: trusted, key: key, password: password);
+    server
+      ..password = 'right'
+      ..exitCode = 0;
+    await allow('right');
+    expect(server.logins, ['deploy password']);
+    expect(server.commands, [allowKeyCommand(key.publicKey)]);
+    server.logins.clear();
+    await expectLater(allow('wrong'), fails(SshErrorKind.refused));
+    expect(server.logins, ['deploy password']);
+    server.logins.clear();
+    server.hostKey = await keyPair(2);
+    await expectLater(allow('right'), fails(SshErrorKind.hostKeyChanged));
+    await pumpEventQueue();
+    expect(server.logins, isEmpty);
   });
 
   test('a command that hangs ends with an error', () async {

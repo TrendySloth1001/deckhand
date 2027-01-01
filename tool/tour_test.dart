@@ -9,9 +9,11 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:deckhand/core/device/logos.dart';
+import 'package:deckhand/core/device/site_view.dart';
 import 'package:deckhand/core/router.dart';
 import 'package:deckhand/core/theme/app_colors.dart';
 import 'package:deckhand/core/theme/theme_controller.dart';
+import 'package:flutter/material.dart' show ColoredBox;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,7 +136,11 @@ void main() {
         debugLogos![brand] = _logo(color, '<circle cx="32" cy="32" r="14" fill="#fff"/>');
       }
       debugTech = {'shop.example.com': 'nextjs', 'checkout.example.com': 'nodejs', 'guides.internal.example.com': 'astro'};
-      addTearDown(() => debugLogos = null);
+      debugSiteView = (_) => const ColoredBox(color: Color(0xFF0F766E));
+      addTearDown(() {
+        debugLogos = null;
+        debugSiteView = null;
+      });
       final mock = (await tester.runAsync(() => MockCoolify.start(speed: 50)))!;
       addTearDown(() => tester.runAsync(mock.stop));
       final app = await openApp(tester, mock, Routes.home, size: v.size, textScale: v.text, brightness: v.b);

@@ -44,6 +44,22 @@ class FakeSsh implements SshConnector {
     return c;
   }
 
+  final passwords = <String>[];
+  String password = 'right';
+
+  @override
+  Future<void> allowKey(
+    SshTarget target, {
+    required HostKey trusted,
+    required PhoneKey key,
+    required String password,
+  }) async {
+    passwords.add(password);
+    if (trusted != hostKey) throw const SshException(SshErrorKind.hostKeyChanged, "This server's key has changed.");
+    if (password != this.password) throw const SshException(SshErrorKind.refused, "didn't accept this password");
+    (allowedKeys ??= {}).add(key.publicKey);
+  }
+
   int get open => connections.where((c) => !c.closed).length;
   List<FakeShell> get shells => [for (final c in connections) ...c.shells];
 }
