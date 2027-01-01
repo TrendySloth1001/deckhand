@@ -93,11 +93,18 @@ class _FormSheet extends StatefulWidget {
 class _FormSheetState extends State<_FormSheet> {
   late final List<FieldSpec> _fields = [for (final f in widget.fields) if (f.editable) f];
   late final Map<String, Object?> _values = {for (final f in _fields) f.key: _start(f)};
-  late final Map<String, Object?> _first = Map.of(_values);
+  late final Map<String, Object?> _first;
   final _text = <String, TextEditingController>{};
   Map<String, String> _errors = {};
   String? _problem;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Before anything is typed, or the form would not know what changed.
+    _first = Map.of(_values);
+  }
 
   Object? _start(FieldSpec f) {
     final v = widget.initial[f.key];

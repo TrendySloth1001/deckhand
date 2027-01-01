@@ -74,11 +74,12 @@ class _DatabaseScreenState extends ConsumerState<DatabaseScreen> {
       onRefresh: _refresh,
       bottomBar: DatabaseActionBar(db),
       body: tab == 'logs' ? RuntimeLogsView(resource) : null,
+      notices: [
+        if (value.hasError) Callout('${errorText(value.error!)} Showing what was loaded before.', tone: Tone.warning),
+      ],
       children: tab == 'logs'
           ? null
           : [
-              if (value.hasError)
-                Callout('${errorText(value.error!)} Showing what was loaded before.', tone: Tone.warning),
               ...switch (tab) {
                 'environment' => [EnvVarsSection(resource)],
                 'settings' => [SettingsTab(db)],

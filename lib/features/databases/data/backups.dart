@@ -4,7 +4,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/api/json.dart';
 import '../../../core/api/providers.dart';
 import '../../../ui/status.dart';
-import 'schedule_time.dart';
+import '../../shared_resource/shared_resource.dart';
 
 /// When a database is backed up, and where the copies go.
 class BackupSchedule {

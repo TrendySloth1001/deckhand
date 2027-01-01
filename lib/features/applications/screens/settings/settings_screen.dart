@@ -61,13 +61,15 @@ class ApplicationSettingsScreen extends ConsumerWidget {
           // The bar would otherwise take the height of the whole page.
           ? IntrinsicHeight(child: RedeployNotice(app))
           : null,
-      children: [
+      notices: [
         if (app == null || value.hasError)
           AsyncView(
             value: value,
             onRetry: () => ref.invalidate(applicationProvider(uuid)),
             data: (_) => const SizedBox(),
           ),
+      ],
+      children: [
         if (app != null && page == null)
           const EmptyState(
             icon: LucideIcons.settings,

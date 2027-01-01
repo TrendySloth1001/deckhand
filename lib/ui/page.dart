@@ -26,6 +26,7 @@ class AppPage extends StatelessWidget {
     this.onRefresh,
     this.bottomBar,
     this.narrow = false,
+    this.notices = const [],
   }) : assert((children == null) != (body == null), 'Give either children or body');
 
   final String title;
@@ -35,6 +36,10 @@ class AppPage extends StatelessWidget {
   final Widget? subtitle;
   final List<Widget> actions;
   final AppTabs? tabs;
+
+  /// Warnings above [children]. They can come and go without rebuilding the rest, which would break a form
+  /// that is open at that moment. So don't put them in [children] with an `if`.
+  final List<Widget> notices;
 
   /// Stacked with even spacing in a scrolling list.
   final List<Widget>? children;
@@ -58,9 +63,16 @@ class AppPage extends StatelessWidget {
       content = ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(12, 12, 12, 32 + MediaQuery.paddingOf(context).bottom),
-        itemCount: children!.length,
+        itemCount: math.max(children!.length, notices.isEmpty ? 0 : 1),
         separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (_, i) => children![i],
+        itemBuilder: (_, i) => i > 0
+            ? children![i]
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final n in notices) Padding(padding: const EdgeInsets.only(bottom: 12), child: n),
+                ]),
+                if (children!.isNotEmpty) children!.first,
+              ]),
       );
       if (onRefresh != null) content = RefreshIndicator(onRefresh: onRefresh!, color: c.accentText, backgroundColor: c.raised, child: content);
     }

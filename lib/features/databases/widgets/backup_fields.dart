@@ -1,53 +1,6 @@
 import '../../../ui/ui.dart';
 import '../data/backups.dart';
 import '../data/engine.dart';
-import '../data/schedule_time.dart';
-
-const _own = 'own', _every = 'every';
-
-/// A choice of usual times, and a box for a cron expression when none of them fits.
-List<FieldSpec> timeFields(String timezone, {String? current}) => [
-  FieldSpec(
-    _every,
-    'How often',
-    kind: FieldKind.select,
-    required: true,
-    help: 'Times are in $timezone.',
-    options: const [
-      Option('hourly', 'Every hour'),
-      Option('daily', 'Every day at 00:00'),
-      Option('0 2 * * *', 'Every day at 02:00'),
-      Option('weekly', 'Every Sunday at 00:00'),
-      Option('monthly', 'Day 1 of every month at 00:00'),
-      Option('every_minute', 'Every minute'),
-      Option(_own, 'Another time'),
-    ],
-    display: (_) => describeSchedule(current),
-  ),
-  FieldSpec(
-    'frequency',
-    'Cron expression',
-    required: true,
-    hint: '30 3 * * 1',
-    help: 'Minute, hour, day of month, month, day of week. 30 3 * * 1 is Monday at 03:30.',
-    visibleWhen: (v) => v[_every] == _own,
-  ),
-];
-
-Map<String, Object?> timeValues(String? frequency) {
-  const usual = ['hourly', 'daily', '0 2 * * *', 'weekly', 'monthly', 'every_minute'];
-  final match = frequency == null ? 'daily' : usual.where((u) => cronOf(u) == cronOf(frequency)).firstOrNull;
-  return {_every: match ?? _own, 'frequency': frequency};
-}
-
-/// Turns the two time fields into the one the API takes, and drops it when it didn't change.
-Map<String, Object?> withFrequency(Map<String, Object?> values, {String? current}) {
-  final out = {...values}..remove(_every);
-  final every = values[_every] ?? timeValues(current)[_every];
-  out['frequency'] = every == _own ? values['frequency'] ?? current : every;
-  if (out['frequency'] == current) out.remove('frequency');
-  return out;
-}
 
 /// Which databases go in the backup. It differs per kind, as on the website.
 List<FieldSpec> contentFields(DbEngine engine) => [

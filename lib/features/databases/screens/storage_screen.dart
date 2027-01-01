@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/api/json.dart';
 import '../../../ui/ui.dart';
-import '../data/schedule_time.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/storages.dart';
 import '../routes.dart';
 import '../widgets/confirm.dart';

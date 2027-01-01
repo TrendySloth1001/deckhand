@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/backups.dart';
 import '../data/database.dart';
 import '../widgets/backup_copies.dart';
@@ -56,11 +57,13 @@ class BackupScreen extends ConsumerWidget {
       subtitle: Text(db.name),
       onRefresh: refresh,
       bottomBar: _Actions(db, schedule),
-      children: [
+      notices: [
         if (backups.hasError)
           Callout('${errorText(backups.error!)} Showing what was loaded before.', tone: Tone.warning),
         if (!schedule.enabled)
           const Callout('This schedule is off. No backups are made by themselves.', tone: Tone.warning),
+      ],
+      children: [
         SectionGrid([
           _Schedule(db, schedule),
           SectionStack([BackupCopies(db, schedule), _Retention(db, schedule)]),
@@ -121,7 +124,7 @@ class _Schedule extends ConsumerWidget {
     ],
     values: {...schedule.json, ...timeValues(schedule.frequency)},
     onSave: (changes) async {
-      final body = withFrequency(changes, current: schedule.frequency);
+      final body = withSchedule(changes, current: schedule.frequency);
       if (body.isEmpty) return;
       await ref.read(backupRepositoryProvider).update(db.uuid, schedule.uuid, body);
       ref.invalidate(backupsProvider(db.uuid));

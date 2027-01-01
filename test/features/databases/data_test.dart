@@ -3,8 +3,7 @@ import 'dart:convert';
 import 'package:deckhand/features/databases/data/backups.dart';
 import 'package:deckhand/features/databases/data/database.dart';
 import 'package:deckhand/features/databases/data/engine.dart';
-import 'package:deckhand/features/databases/data/schedule_time.dart';
-import 'package:deckhand/features/databases/widgets/backup_fields.dart';
+import 'package:deckhand/features/shared_resource/shared_resource.dart';
 import 'package:deckhand/features/databases/widgets/database_fields.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,10 +30,10 @@ void main() {
   });
 
   test('only a changed time is sent', () {
-    expect(withFrequency({'timeout': 60}, current: '30 3 * * 1'), {'timeout': 60});
-    expect(withFrequency({'every': 'daily'}, current: '30 3 * * 1'), {'frequency': 'daily'});
-    expect(withFrequency({'frequency': '1 1 * * *'}, current: '30 3 * * 1'), {'frequency': '1 1 * * *'});
-    expect(timeValues('0 0 * * *')['every'], 'daily');
+    expect(withSchedule({'timeout': 60}, current: '30 3 * * 1'), {'timeout': 60});
+    expect(withSchedule({'frequency.every': 'daily'}, current: '30 3 * * 1'), {'frequency': 'daily'});
+    expect(withSchedule({'frequency': '1 1 * * *'}, current: '30 3 * * 1'), {'frequency': '1 1 * * *'});
+    expect(timeValues('0 0 * * *')['frequency.every'], 'daily');
   });
 
   test('configuration files are sent as base64, other fields as they are', () {

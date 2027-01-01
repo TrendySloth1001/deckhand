@@ -46,6 +46,6 @@ class DangerSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => DangerZone(
     title: 'Delete $_what',
     text: 'Stops and removes ${resource.name}, with the data and settings you choose. It can\'t be restored.',
-    action: AppButton('Delete $_what', kind: ButtonKind.danger, onPressed: () => _delete(context, ref)),
+    action: AppButton('Delete $_what', icon: LucideIcons.trash2, kind: ButtonKind.danger, onPressed: () => _delete(context, ref)),
   );
 }

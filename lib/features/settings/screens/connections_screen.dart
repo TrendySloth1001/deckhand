@@ -76,10 +76,12 @@ class ConnectionsScreen extends ConsumerWidget {
       options: const [ConfirmOption('revoke', 'Then open API Tokens on the website')],
     );
     if (chosen == null || !context.mounted) return;
+    // This screen is gone after signing out of the last Coolify, but the app around it stays.
+    final root = Navigator.of(context, rootNavigator: true);
     if (!await runAction(context, () => session.signOut(c.id))) return;
     if (wasActive) router.go(Routes.home);
-    if (chosen.contains('revoke') && context.mounted) {
-      await openLink(context, Uri.parse('${c.baseUrl}${Website.apiTokens}'));
+    if (chosen.contains('revoke') && root.mounted) {
+      await openLink(root.context, Uri.parse('${c.baseUrl}${Website.apiTokens}'));
     }
   }
 

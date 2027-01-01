@@ -36,6 +36,7 @@ class StoragesScreen extends ConsumerWidget {
     final storages = ref.watch(storagesProvider);
     return AppPage(
       title: 'Backup storage',
+      narrow: true,
       actions: [
         if (storages.value?.isNotEmpty ?? false)
           AppIconButton(LucideIcons.plus, label: 'Add storage', onPressed: () => _add(context, ref)),

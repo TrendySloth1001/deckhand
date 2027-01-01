@@ -140,18 +140,16 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
       bottomBar: actions.bar(),
       onRefresh: _refresh,
       body: body,
-      children: body != null
-          ? null
-          : [
-              if (value.hasError)
-                Callout(
-                  '${errorText(value.error!)} Showing what was loaded before.',
-                  tone: Tone.warning,
-                  action: AppButton('Try again', onPressed: _refresh),
-                ),
-              if (notice) RedeployNotice(app),
-              ...content,
-            ],
+      notices: [
+        if (value.hasError)
+          Callout(
+            '${errorText(value.error!)} Showing what was loaded before.',
+            tone: Tone.warning,
+            action: AppButton('Try again', onPressed: _refresh),
+          ),
+        if (notice) RedeployNotice(app),
+      ],
+      children: body != null ? null : content,
     );
   }
 }

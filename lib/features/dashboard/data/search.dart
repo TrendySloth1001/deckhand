@@ -156,6 +156,7 @@ final appPages = <SearchHit>[
     ('tags', 'Tags', LucideIcons.tag, 'labels'),
     ('notifications', 'Notifications', LucideIcons.bell, 'discord telegram slack pushover webhook email'),
     ('team', 'Team and members', LucideIcons.users, 'people'),
+    ('instance', 'API and MCP', LucideIcons.plug, 'instance settings'),
     ('email', 'Email', LucideIcons.mail, 'smtp resend'),
     ('connections', 'Connections', LucideIcons.plug, 'sign out switch account token'),
     ('appearance', 'Appearance', LucideIcons.palette, 'theme dark light colour'),

@@ -43,6 +43,7 @@ A feature may import `core`, `ui`, and `features/shared_resource`. Features don'
 - [ ] 7. README, licence, secret scan, publish
 
 ## Not possible through Coolify's API (handled another way, or left out)
+- `GET /servers/import/check` and `POST /servers/import` are called by the other Coolify during a transfer, so the app doesn't use them.
 - Email and password sign-in: the app uses an API token.
 - The web terminal: the app connects over SSH.
 - Usage graphs: read over SSH.

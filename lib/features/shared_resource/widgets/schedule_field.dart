@@ -57,6 +57,8 @@ Map<String, Object?> withSchedule(Map<String, Object?> values, {String? current,
   final every = values[_every(key)] ?? timeValues(current, key: key)[_every(key)];
   final chosen = every == _own ? values[key] ?? current : every;
   out.remove(key);
-  if (chosen != current) out[key] = chosen;
+  // 'daily' and '0 0 * * *' are the same time.
+  final same = chosen == current || (chosen != null && current != null && cronOf('$chosen') == cronOf(current));
+  if (!same) out[key] = chosen;
   return out;
 }

@@ -158,7 +158,12 @@ final redeployNeededProvider = NotifierProvider<RedeployNeeded, Set<String>>(Red
 
 class RedeployNeeded extends Notifier<Set<String>> {
   @override
-  Set<String> build() => const {};
+  Set<String> build() {
+    // Starts empty for another Coolify.
+    ref.watch(apiProvider);
+    return const {};
+  }
+
   void add(String uuid) => state = {...state, uuid};
   void clear(String uuid) => state = {...state}..remove(uuid);
 }

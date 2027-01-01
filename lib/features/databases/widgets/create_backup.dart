@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/backups.dart';
 import '../data/database.dart';
 import '../data/storages.dart';
@@ -36,7 +37,7 @@ Future<void> createBackup(BuildContext context, WidgetRef ref, Database db) asyn
       const FieldSpec('backup_now', 'Also back up now', kind: FieldKind.toggle),
     ],
     onSave: (values) {
-      final body = withFrequency(values)..removeWhere((k, v) => v == null);
+      final body = withSchedule(values)..removeWhere((k, v) => v == null);
       final storage = body.remove(_storage);
       if (storage != _serverOnly && storage != null) body.addAll({'save_s3': true, _storage: storage});
       return ref.read(backupRepositoryProvider).create(db.uuid, body);
