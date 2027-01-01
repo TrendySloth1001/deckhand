@@ -26,7 +26,7 @@ class ShortcutList extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.card,
         border: Border.all(color: c.cardBorder),
-        borderRadius: BorderRadius.circular(Gap.radiusCard + 4),
+        borderRadius: context.look.round(Gap.radiusCard + 4),
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(
@@ -77,7 +77,7 @@ class _Row extends StatelessWidget {
               Container(
                 width: 34,
                 height: 34,
-                decoration: BoxDecoration(color: c.accentTint, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: c.accentTint, borderRadius: context.look.round(10)),
                 child: Icon(item.icon, size: 17, color: c.accentText),
               ),
               const SizedBox(width: 12),

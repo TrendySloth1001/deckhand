@@ -124,6 +124,32 @@ void main() {
       b: Brightness.light,
       theme: const ThemeChoice(accentId: 'teal'),
     ),
+    'larger-round': (
+      size: const Size(360, 1100),
+      text: 1.35,
+      b: Brightness.light,
+      theme: const ThemeChoice(
+        accentId: 'cyan',
+        surface: SurfaceStyle.cool,
+        font: AppFont.figtree,
+        corners: Corners.round,
+        spacing: Spacing.roomy,
+      ),
+    ),
+    'console': (
+      size: const Size(390, 1100),
+      text: 1,
+      b: Brightness.dark,
+      theme: const ThemeChoice(
+        accentId: 'green',
+        surface: SurfaceStyle.black,
+        font: AppFont.plex,
+        codeFont: CodeFont.jetbrains,
+        corners: Corners.square,
+        spacing: Spacing.compact,
+        strong: true,
+      ),
+    ),
     'tablet': (size: const Size(1100, 800), text: 1, b: Brightness.light, theme: const ThemeChoice(accentId: 'rose')),
   };
   final only = Platform.environment['TOUR'];

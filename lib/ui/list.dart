@@ -25,9 +25,9 @@ class AppRow extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: BoxConstraints(minHeight: context.look.height(52)),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: context.look.space(9)),
           child: Row(children: [
             if (leading != null) ...[leading!, const SizedBox(width: 10)],
             Expanded(
@@ -81,7 +81,7 @@ class RowIcon extends StatelessWidget {
     return Container(
       width: 32,
       height: 32,
-      decoration: BoxDecoration(color: c.control, border: Border.all(color: c.controlBorder), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: c.control, border: Border.all(color: c.controlBorder), borderRadius: context.look.round(8)),
       child: Icon(icon, size: 16, color: color ?? c.fgDim),
     );
   }

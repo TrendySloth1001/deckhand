@@ -19,6 +19,7 @@ class _DeckhandAppState extends ConsumerState<DeckhandApp> {
     super.initState();
     LicenseRegistry.addLicense(() async* {
       yield LicenseEntryWithLineBreaks(['Geist fonts'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+      yield LicenseEntryWithLineBreaks(['Inter, IBM Plex, Figtree, Atkinson Hyperlegible and JetBrains Mono fonts'], await rootBundle.loadString('assets/fonts/OFL-more.txt'));
       yield LicenseEntryWithLineBreaks(['Devicon logos'], await rootBundle.loadString('assets/tech/LICENSE'));
     });
   }
@@ -33,7 +34,7 @@ class _DeckhandAppState extends ConsumerState<DeckhandApp> {
       darkTheme: theme.theme(Brightness.dark),
       themeMode: theme.mode,
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => LockGate(child: child!),
+      builder: (context, child) => MediaQuery(data: theme.media(MediaQuery.of(context)), child: LockGate(child: child!)),
     );
   }
 }

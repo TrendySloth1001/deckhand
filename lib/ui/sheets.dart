@@ -20,7 +20,7 @@ void toast(BuildContext context, String text, {Tone tone = Tone.neutral}) {
     backgroundColor: c.raised,
     margin: const EdgeInsets.all(12),
     duration: Duration(seconds: tone == Tone.error ? 6 : 3),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gap.radiusCard), side: BorderSide(color: c.controlBorder)),
+    shape: RoundedRectangleBorder(borderRadius: context.look.round(Gap.radiusCard), side: BorderSide(color: c.controlBorder)),
     content: Row(children: [
       if (tone != Tone.neutral) ...[StatusDot(tone, size: 7), const SizedBox(width: 10)],
       Expanded(child: Text(text, style: context.t.dim.copyWith(color: c.fg))),
@@ -59,7 +59,7 @@ Future<T?> _openSheet<T>(BuildContext context, WidgetBuilder builder, bool dismi
       builder: (ctx) => Dialog(
         backgroundColor: c.raised,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gap.radiusSheet), side: BorderSide(color: c.controlBorder)),
+        shape: RoundedRectangleBorder(borderRadius: context.look.round(Gap.radiusSheet), side: BorderSide(color: c.controlBorder)),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(ctx).height * 0.86), child: builder(ctx)),
       ),
@@ -76,7 +76,7 @@ Future<T?> _openSheet<T>(BuildContext context, WidgetBuilder builder, bool dismi
     backgroundColor: c.raised,
     barrierColor: Colors.black54,
     elevation: 0,
-    shape: RoundedRectangleBorder(borderRadius: const BorderRadius.vertical(top: Radius.circular(Gap.radiusSheet)), side: BorderSide(color: c.controlBorder)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: context.look.corner(Gap.radiusSheet)), side: BorderSide(color: c.controlBorder)),
     clipBehavior: Clip.antiAlias,
     builder: (ctx) => Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom), child: builder(ctx)),
   );

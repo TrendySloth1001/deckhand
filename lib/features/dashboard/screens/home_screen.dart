@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
+import '../../../core/storage/home_layout.dart';
 import '../../../ui/ui.dart';
 import '../../shared_resource/shared_resource.dart';
 import '../data/attention.dart';
@@ -50,7 +51,6 @@ class HomeScreen extends ConsumerWidget {
       onRefresh: () => _refresh(ref),
       children: [
         _Overview(onRetry: () => _refresh(ref)),
-        const _Apps(),
         if (running.isNotEmpty)
           AppSection(
             title: 'Deploying now',
@@ -59,11 +59,28 @@ class HomeScreen extends ConsumerWidget {
               children: [for (final d in running) DeploymentRow(d, key: ValueKey(d.uuid), cancellable: true)],
             ),
           ),
-        const AppGrid(minWidth: 440, children: [_Servers(), _Projects()]),
-        const _Recent(),
+        ..._parts(ref.watch(homeLayoutProvider).shown),
       ],
     );
   }
+}
+
+/// Servers and projects share a line on a wide screen when they follow each other.
+List<Widget> _parts(List<HomePart> shown) {
+  Widget of(HomePart p) => switch (p) {
+    HomePart.apps => const _Apps(),
+    HomePart.servers => const _Servers(),
+    HomePart.projects => const _Projects(),
+    HomePart.recent => const _Recent(),
+  };
+  const pair = {HomePart.servers, HomePart.projects};
+  return [
+    for (var i = 0; i < shown.length; i++)
+      if (i + 1 < shown.length && pair.contains(shown[i]) && pair.contains(shown[i + 1]))
+        AppGrid(minWidth: 440, children: [of(shown[i]), of(shown[++i])])
+      else
+        of(shown[i]),
+  ];
 }
 
 class _ConnectionTitle extends StatelessWidget {
@@ -75,7 +92,7 @@ class _ConnectionTitle extends StatelessWidget {
     button: true,
     hint: 'Opens your connections',
     child: InkWell(
-      borderRadius: BorderRadius.circular(Gap.radiusControl),
+      borderRadius: context.look.round(Gap.radiusControl),
       onTap: () => context.push(Routes.settings('connections')),
       child: Row(
         mainAxisSize: MainAxisSize.min,

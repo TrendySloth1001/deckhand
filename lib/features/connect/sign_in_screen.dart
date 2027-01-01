@@ -256,7 +256,7 @@ class _Step extends StatelessWidget {
             Container(
               width: 34,
               height: 34,
-              decoration: BoxDecoration(color: context.c.accentTint, borderRadius: BorderRadius.circular(9)),
+              decoration: BoxDecoration(color: context.c.accentTint, borderRadius: context.look.round(9)),
               child: Icon(icon, size: 16, color: context.c.accentText),
             ),
             const SizedBox(width: 12),

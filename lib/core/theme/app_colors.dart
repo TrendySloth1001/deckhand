@@ -2,10 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'app_look.dart';
+
+export 'app_look.dart';
+
 /// Which greys the screens are built on.
 enum SurfaceStyle {
   neutral('Neutral', 'Plain greys, as on the website.'),
   tinted('Tinted', 'Greys with a hint of your colour.'),
+  warm('Warm', 'Like paper, softer on the eyes.'),
+  cool('Cool', 'Greys with a hint of blue.'),
   black('Black', 'Pure black in dark mode, for OLED screens.');
 
   const SurfaceStyle(this.label, this.help);
@@ -25,12 +31,18 @@ const accents = <Accent>[
   Accent('violet', 'Violet', Color(0xFF6B16ED)),
   Accent('indigo', 'Indigo', Color(0xFF4F46E5)),
   Accent('blue', 'Blue', Color(0xFF2563EB)),
+  Accent('sky', 'Sky', Color(0xFF0284C7)),
   Accent('cyan', 'Cyan', Color(0xFF0891B2)),
   Accent('teal', 'Teal', Color(0xFF0D9488)),
   Accent('green', 'Green', Color(0xFF16A34A)),
+  Accent('lime', 'Lime', Color(0xFF65A30D)),
+  Accent('gold', 'Gold', Color(0xFFCA8A04)),
   Accent('amber', 'Amber', Color(0xFFD97706)),
   Accent('orange', 'Orange', Color(0xFFEA580C)),
+  Accent('red', 'Red', Color(0xFFDC2626)),
   Accent('rose', 'Rose', Color(0xFFE11D48)),
+  Accent('pink', 'Pink', Color(0xFFDB2777)),
+  Accent('fuchsia', 'Fuchsia', Color(0xFFC026D3)),
   Accent('graphite', 'Graphite', Color(0xFF64748B)),
 ];
 
@@ -85,13 +97,22 @@ class AppColors extends ThemeExtension<AppColors> {
     required Color accent,
     required Brightness brightness,
     SurfaceStyle surface = SurfaceStyle.neutral,
+    bool strong = false,
   }) {
     final dark = brightness == Brightness.dark;
-    Color tint(Color base, [double amount = 0.035]) => surface == SurfaceStyle.tinted
-        ? Color.lerp(base, accent, dark ? amount * 1.6 : amount)!
-        : base;
+    final hint = switch (surface) {
+      SurfaceStyle.tinted => accent,
+      SurfaceStyle.warm => const Color(0xFFD97706),
+      SurfaceStyle.cool => const Color(0xFF3B82F6),
+      SurfaceStyle.neutral || SurfaceStyle.black => null,
+    };
+    Color tint(Color base, [double amount = 0.035]) =>
+        hint == null ? base : Color.lerp(base, hint, dark ? amount * 1.6 : amount)!;
+    // White stays white with a tint of the accent, as on the website.
+    final paper = surface == SurfaceStyle.warm || surface == SurfaceStyle.cool;
+    final white = paper ? tint(Colors.white, 0.02) : Colors.white;
     final black = surface == SurfaceStyle.black;
-    final app = dark ? (black ? Colors.black : tint(const Color(0xFF0A0A0A))) : Colors.white;
+    final app = dark ? (black ? Colors.black : tint(const Color(0xFF0A0A0A))) : white;
     final card = dark ? tint(Color(black ? 0xFF0B0B0B : 0xFF121212)) : tint(const Color(0xFFFAFAFA));
     final well = dark ? tint(Color(black ? 0xFF050505 : 0xFF0D0D0D)) : Colors.white;
     // A little lighter in the dark, unless that makes white text on it too faint.
@@ -100,20 +121,24 @@ class AppColors extends ThemeExtension<AppColors> {
     final raised = dark ? tint(const Color(0xFF1B1B1B)) : Colors.white;
     // The surface with the least contrast, so text that passes here passes everywhere.
     final hardest = dark ? raised : card;
+    // Strong contrast also draws the lines between things clearly.
+    Color line(Color c) => strong ? (dark ? const Color(0x66FFFFFF) : const Color(0x73000000)) : c;
     return AppColors(
       dark: dark,
       app: app,
       card: card,
-      cardBorder: dark ? const Color(0x14FFFFFF) : const Color(0x17000000),
+      cardBorder: line(dark ? const Color(0x14FFFFFF) : const Color(0x17000000)),
       well: well,
-      wellBorder: dark ? const Color(0x12FFFFFF) : const Color(0x14000000),
+      wellBorder: line(dark ? const Color(0x12FFFFFF) : const Color(0x14000000)),
       raised: raised,
       selected: dark ? const Color(0x14FFFFFF) : const Color(0x0D000000),
       control: dark ? const Color(0x0FFFFFFF) : Colors.white,
-      controlBorder: dark ? const Color(0x1FFFFFFF) : const Color(0xFFE0E0E0),
-      fg: dark ? const Color(0xFFF2F2F2) : const Color(0xFF0A0A0A),
-      fgDim: dark ? const Color(0xFFB8B8B8) : const Color(0xFF474747),
-      fgFaint: dark ? const Color(0xFF8F8F8F) : const Color(0xFF6B6B6B),
+      controlBorder: strong
+          ? line(const Color(0x30808080))
+          : (dark ? const Color(0x1FFFFFFF) : const Color(0xFFE0E0E0)),
+      fg: dark ? (strong ? Colors.white : const Color(0xFFF2F2F2)) : (strong ? Colors.black : const Color(0xFF0A0A0A)),
+      fgDim: dark ? Color(strong ? 0xFFE0E0E0 : 0xFFB8B8B8) : Color(strong ? 0xFF262626 : 0xFF474747),
+      fgFaint: dark ? Color(strong ? 0xFFC4C4C4 : 0xFF8F8F8F) : Color(strong ? 0xFF404040 : 0xFF6B6B6B),
       accent: bright,
       onAccent: contrast(Colors.white, bright) >= 4.5 ? Colors.white : Colors.black,
       accentDepth: Color.lerp(bright, Colors.black, 0.35)!,
@@ -204,24 +229,44 @@ class AppColors extends ThemeExtension<AppColors> {
 
 /// Text styles, matched to the website's sizes and a little larger for touch.
 class AppText {
-  const AppText(this._c);
+  const AppText(this._c, [this._look = const AppLook()]);
   final AppColors _c;
+  final AppLook _look;
 
-  static const sans = 'Geist', mono = 'GeistMono';
+  String? get sans => _look.sans;
+  String get mono => _look.mono;
 
-  TextStyle get page => TextStyle(fontFamily: sans, fontSize: 20, height: 1.3, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: _c.fg);
-  TextStyle get title => TextStyle(fontFamily: sans, fontSize: 14, height: 1.4, fontWeight: FontWeight.w600, color: _c.fg);
-  TextStyle get section => TextStyle(fontFamily: sans, fontSize: 13, height: 1.5, fontWeight: FontWeight.w600, color: _c.fgDim);
+  TextStyle get page => TextStyle(
+    fontFamily: sans,
+    fontSize: 20,
+    height: 1.3,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.3,
+    color: _c.fg,
+  );
+  TextStyle get title =>
+      TextStyle(fontFamily: sans, fontSize: 14, height: 1.4, fontWeight: FontWeight.w600, color: _c.fg);
+  TextStyle get section =>
+      TextStyle(fontFamily: sans, fontSize: 13, height: 1.5, fontWeight: FontWeight.w600, color: _c.fgDim);
   TextStyle get body => TextStyle(fontFamily: sans, fontSize: 14, height: 1.45, color: _c.fg);
   TextStyle get dim => TextStyle(fontFamily: sans, fontSize: 13, height: 1.45, color: _c.fgDim);
   TextStyle get caption => TextStyle(fontFamily: sans, fontSize: 12, height: 1.4, color: _c.fgFaint);
   TextStyle get code => TextStyle(fontFamily: mono, fontSize: 12.5, height: 1.5, color: _c.fg);
-  TextStyle get number => TextStyle(fontFamily: sans, fontSize: 22, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: _c.fg, fontFeatures: const [FontFeature.tabularFigures()]);
+  TextStyle get number => TextStyle(
+    fontFamily: sans,
+    fontSize: 22,
+    height: 1.2,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.4,
+    color: _c.fg,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
 }
 
 extension AppThemeContext on BuildContext {
   AppColors get c => Theme.of(this).extension<AppColors>()!;
-  AppText get t => AppText(c);
+  AppLook get look => Theme.of(this).extension<AppLook>() ?? const AppLook();
+  AppText get t => AppText(c, look);
 
   /// True when the phone's letters are set so large that things side by side no longer fit.
   bool get largeText => MediaQuery.textScalerOf(this).scale(14) / 14 > 1.4;
@@ -236,7 +281,7 @@ abstract final class Gap {
   static const touch = 44.0;
 }
 
-ThemeData buildTheme(AppColors c) {
+ThemeData buildTheme(AppColors c, {AppLook look = const AppLook(), bool still = false}) {
   final brightness = c.dark ? Brightness.dark : Brightness.light;
   final scheme = ColorScheme.fromSeed(seedColor: c.accent, brightness: brightness).copyWith(
     primary: c.accent,
@@ -247,12 +292,15 @@ ThemeData buildTheme(AppColors c) {
     outline: c.controlBorder,
     outlineVariant: c.cardBorder,
   );
-  final text = AppText(c);
+  final text = AppText(c, look);
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
-    fontFamily: 'Geist',
+    fontFamily: look.sans,
+    pageTransitionsTheme: still
+        ? PageTransitionsTheme(builders: {for (final p in TargetPlatform.values) p: const _NoTransition()})
+        : null,
     scaffoldBackgroundColor: c.app,
     canvasColor: c.app,
     dividerColor: c.cardBorder,
@@ -267,9 +315,23 @@ ThemeData buildTheme(AppColors c) {
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accentText),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: c.fg, borderRadius: BorderRadius.circular(6)),
-      textStyle: TextStyle(fontFamily: 'Geist', fontSize: 12, color: c.app),
+      decoration: BoxDecoration(color: c.fg, borderRadius: look.round(6)),
+      textStyle: TextStyle(fontFamily: look.sans, fontSize: 12, color: c.app),
     ),
-    extensions: [c],
+    extensions: [c, look],
   );
+}
+
+/// Shows the next page at once.
+class _NoTransition extends PageTransitionsBuilder {
+  const _NoTransition();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }

@@ -69,7 +69,7 @@ class AppPage extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(12, 12, 12, 32 + MediaQuery.paddingOf(context).bottom),
         itemCount: math.max(children!.length, notices.isEmpty ? 0 : 1),
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        separatorBuilder: (_, _) => SizedBox(height: context.look.space(12)),
         itemBuilder: (_, i) => i > 0
             ? children![i]
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

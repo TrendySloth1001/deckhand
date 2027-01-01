@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xterm/xterm.dart';
 
 import '../../../core/ssh/ssh.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../ui/ui.dart';
 import '../data/input.dart';
 import '../data/terminal_session.dart';
@@ -112,7 +113,7 @@ class _ShellViewState extends ConsumerState<ShellView> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: context.c.raised.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(Gap.radiusCard),
+                      borderRadius: context.look.round(Gap.radiusCard),
                     ),
                     child: const FullViewButton(),
                   ),
@@ -153,8 +154,8 @@ class _ShellViewState extends ConsumerState<ShellView> {
                         controller: _session.controller,
                         focusNode: _focus,
                         autofocus: true,
-                        theme: terminalTheme(context.c),
-                        textStyle: TerminalStyle(fontFamily: AppText.mono, fontSize: size),
+                        theme: terminalTheme(context.c, ref.watch(themeProvider.select((t) => t.terminal))),
+                        textStyle: TerminalStyle(fontFamily: context.t.mono, fontSize: size),
                         // It has its own text size, which decides how many columns fit.
                         textScaler: TextScaler.noScaling,
                         padding: const EdgeInsets.all(6),

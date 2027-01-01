@@ -63,7 +63,7 @@ class _ColorPickerState extends State<ColorPicker> {
             decoration: BoxDecoration(
               color: _color.toColor(),
               border: Border.all(color: context.c.controlBorder),
-              borderRadius: BorderRadius.circular(Gap.radiusControl),
+              borderRadius: context.look.round(Gap.radiusControl),
             ),
           ),
         ),

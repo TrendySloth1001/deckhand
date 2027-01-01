@@ -57,7 +57,7 @@ class _AppButtonState extends State<AppButton> {
         else if (widget.icon != null)
           Padding(padding: EdgeInsets.only(right: widget.label.isEmpty ? 0 : 6), child: Icon(widget.icon, size: 15, color: widget.kind == ButtonKind.normal && c.dark ? c.accentText : fg)),
         if (widget.label.isNotEmpty)
-          Flexible(child: Text(widget.label, maxLines: context.largeText ? null : 1, overflow: context.largeText ? null : TextOverflow.ellipsis, textAlign: TextAlign.center, style: _labelStyle.copyWith(color: fg))),
+          Flexible(child: Text(widget.label, maxLines: context.largeText ? null : 1, overflow: context.largeText ? null : TextOverflow.ellipsis, textAlign: TextAlign.center, style: _labelStyle(context).copyWith(color: fg))),
       ],
     );
     return Semantics(
@@ -83,7 +83,7 @@ class _AppButtonState extends State<AppButton> {
               foregroundDecoration: _focused ? focusRing(c) : null,
               decoration: BoxDecoration(
                 color: bg,
-                borderRadius: BorderRadius.circular(Gap.radiusControl),
+                borderRadius: context.look.round(Gap.radiusControl),
                 border: Border.all(color: border),
                 boxShadow: !on && !busy || _down || widget.kind == ButtonKind.ghost || widget.kind == ButtonKind.danger || c.dark && widget.kind == ButtonKind.normal ? null : [BoxShadow(color: depth, offset: const Offset(0, 1))],
               ),
@@ -96,7 +96,8 @@ class _AppButtonState extends State<AppButton> {
   }
 }
 
-const _labelStyle = TextStyle(fontFamily: 'Geist', fontSize: 13.5, fontWeight: FontWeight.w500, height: 1.2);
+TextStyle _labelStyle(BuildContext context) =>
+    TextStyle(fontFamily: context.look.sans, fontSize: 13.5, fontWeight: FontWeight.w500, height: 1.2);
 
 /// The line around whatever a keyboard has selected.
 BoxDecoration focusRing(AppColors c, {double radius = Gap.radiusControl}) => BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: c.fg, width: 2));
@@ -156,7 +157,7 @@ class ButtonRow extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final each = (box.maxWidth - 8 * (buttons.length - 1)) / buttons.length;
         // The sides and border of a button, and its icon if it has one.
-        bool fits(AppButton b) => labelsFit(context, [b.label], _labelStyle, each - 26 - (b.icon != null ? 21 : 0) - (b.busy ? 22 : 0));
+        bool fits(AppButton b) => labelsFit(context, [b.label], _labelStyle(context), each - 26 - (b.icon != null ? 21 : 0) - (b.busy ? 22 : 0));
         if (context.largeText && !buttons.whereType<AppButton>().every(fits)) {
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: buttons);
         }
@@ -185,7 +186,7 @@ class AppIconButton extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: Gap.touch, minHeight: Gap.touch),
         color: color ?? context.c.fgDim,
         disabledColor: context.c.fgFaint.withValues(alpha: 0.5),
-        style: IconButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gap.radiusControl))),
+        style: IconButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: context.look.round(Gap.radiusControl))),
         icon: Icon(icon),
       );
 }

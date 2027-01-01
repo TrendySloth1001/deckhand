@@ -18,7 +18,9 @@ class FactRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c, t = context.t;
-    final stacked = context.largeText || label.length + value.length > 38;
+    // Larger letters leave room for fewer of them.
+    final size = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final stacked = context.largeText || (label.length + value.length) * size > 38;
     final name = Text(label, style: t.dim);
     final text = Text(
       value,
@@ -33,9 +35,9 @@ class FactRow extends StatelessWidget {
       child: InkWell(
         onTap: tap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: BoxConstraints(minHeight: context.look.height(48)),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: context.look.space(10)),
             child: Row(
               children: [
                 Icon(icon, size: 17, color: c.fgFaint),
@@ -48,7 +50,11 @@ class FactRow extends StatelessWidget {
                     ),
                   )
                 else ...[
-                  name,
+                  // A long name wraps, and the value keeps its place at the edge.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+                    child: name,
+                  ),
                   const SizedBox(width: 16),
                   Expanded(child: text),
                 ],

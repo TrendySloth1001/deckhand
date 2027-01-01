@@ -163,7 +163,7 @@ class _SessionCard extends ConsumerWidget {
                   child: Container(
                     margin: const EdgeInsets.fromLTRB(6, 0, 6, 6),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                    decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(Gap.radiusControl)),
+                    decoration: BoxDecoration(color: c.card, borderRadius: context.look.round(Gap.radiusControl)),
                     child: Text(
                       last,
                       maxLines: 1,

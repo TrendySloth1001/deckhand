@@ -77,7 +77,7 @@ class ColorSlider extends StatelessWidget {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(colors: colors),
                           border: Border.all(color: c.controlBorder),
-                          borderRadius: BorderRadius.circular(Gap.radiusControl),
+                          borderRadius: context.look.round(Gap.radiusControl),
                         ),
                       ),
                       Positioned(

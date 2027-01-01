@@ -9,7 +9,9 @@ import 'package:deckhand/core/ssh/ssh.dart';
 import 'package:deckhand/core/ssh/ssh_connector.dart';
 import 'package:deckhand/core/ssh/ssh_setup.dart';
 import 'package:deckhand/core/storage/secure_store.dart';
+import 'package:deckhand/core/storage/home_layout.dart';
 import 'package:deckhand/core/theme/theme_controller.dart';
+import 'package:deckhand/features/settings/widgets/looks.dart';
 import 'package:deckhand/features/settings/widgets/color_picker.dart';
 import 'package:deckhand/features/settings/widgets/color_slider.dart';
 import 'package:deckhand/features/settings/widgets/rows.dart';
@@ -61,11 +63,11 @@ void main() {
       expect(find.byType(AppSegmented<ThemeMode>), findsNothing);
       final before = app.read(themeProvider);
       Future<void> choose() async {
-        await tap(tester, button('Edit'));
+        await editPart(tester, 'Colours');
         await tap(tester, find.text('Dark'));
         await tap(tester, find.text('Teal'));
         await tap(tester, find.text('Black'));
-        final c = tester.element(find.text('Example app')).c;
+        final c = tester.element(find.text('Example app').last).c;
         expect((c.dark, c.app), (true, Colors.black));
         expect(app.read(themeProvider), same(before));
       }
@@ -75,8 +77,8 @@ void main() {
       expect(app.read(themeProvider), same(before));
       await choose();
       await tap(tester, button('Save'));
-      expect(find.text('Teal'), findsOneWidget);
-      expect(tester.element(find.text('Surfaces')).c.app, Colors.black);
+      expect(find.text('Teal'), findsWidgets);
+      expect(tester.element(find.byType(AppSection).first).c.app, Colors.black);
       app.invalidate(themeProvider);
       final kept = app.read(themeProvider);
       expect((kept.mode, kept.accentId, kept.surface), (ThemeMode.dark, 'teal', SurfaceStyle.black));
@@ -84,20 +86,95 @@ void main() {
 
     appTest('a custom colour by hex and by slider', (tester) async {
       final (app, _) = await start(tester, '/more/appearance');
-      await tap(tester, button('Edit'));
+      await editPart(tester, 'Colours');
       await tap(tester, find.text('Custom'));
       await type(tester, 'Hex', 'nonsense');
       expect(find.textContaining('Use six digits'), findsOneWidget);
       await type(tester, 'Hex', '#2563eb');
-      expect(tester.element(find.text('Example app')).c.accent, const Color(0xFF2563EB));
+      expect(tester.element(find.text('Example app').last).c.accent, const Color(0xFF2563EB));
       // All the way left is hue 0: red.
       final hue = find.widgetWithText(ColorSlider, 'Hue');
+      await tester.ensureVisible(hue);
+      await tester.pump();
       await tester.tapAt(tester.getBottomLeft(hue) + const Offset(2, -20));
       await settle(tester, rounds: 3);
       await tap(tester, button('Save'));
       final red = app.read(themeProvider).accent;
       expect(HSVColor.fromColor(red).hue, 0);
       expect(find.text('Custom ${hexOf(red)}'), findsOneWidget);
+    });
+
+    appTest('fonts, size, corners and spacing reach the whole app, and are kept', (tester) async {
+      final (app, _) = await start(tester, '/more/appearance');
+      await editPart(tester, 'Text');
+      await tap(tester, find.text('Inter'));
+      await tap(tester, find.text('JetBrains Mono'));
+      await tester.drag(find.byType(Slider), const Offset(400, 0));
+      await settle(tester, rounds: 3);
+      await tap(tester, button('Save'));
+      await editPart(tester, 'Layout');
+      await tap(tester, find.text('Compact'));
+      await tap(tester, find.text('Square'));
+      await tap(tester, find.text('Less motion'));
+      await tap(tester, button('Save'));
+      app.read(routerProvider).go(Routes.home);
+      await settle(tester);
+      final context = tester.element(find.byType(AppPage).last);
+      expect((context.t.body.fontFamily, context.t.code.fontFamily), ('Inter', 'JetBrainsMono'));
+      expect(MediaQuery.textScalerOf(context).scale(10), closeTo(13.5, 0.01));
+      expect(MediaQuery.disableAnimationsOf(context), isTrue);
+      expect((context.look.round(10), context.look.height(52)), (BorderRadius.zero, 44));
+      final before = app.read(themeProvider);
+      app.invalidate(themeProvider);
+      expect(app.read(themeProvider), before);
+    });
+
+    appTest('a ready-made look is shown first, and Reset undoes it', (tester) async {
+      final (app, _) = await start(tester, '/more/appearance');
+      expect(find.byTooltip('Reset'), findsNothing);
+      await tap(tester, find.text('Midnight'));
+      expect(app.read(themeProvider), const ThemeChoice());
+      await tap(tester, button('Use this look'));
+      expect(app.read(themeProvider).surface, SurfaceStyle.black);
+      await tap(tester, find.byTooltip('Reset'));
+      await tap(tester, button('Reset'));
+      expect(app.read(themeProvider), const ThemeChoice());
+    });
+
+    appTest('home shows what was chosen, in that order', (tester) async {
+      final (app, _) = await start(tester, '/more/appearance');
+      await editPart(tester, 'Home screen');
+      await tap(tester, find.text('Projects').last);
+      await tap(tester, find.byTooltip('Move Servers up'));
+      await tap(tester, button('Save'));
+      app.invalidate(homeLayoutProvider);
+      expect(app.read(homeLayoutProvider).shown, [HomePart.servers, HomePart.apps, HomePart.recent]);
+      app.read(routerProvider).go(Routes.home);
+      await settle(tester);
+      final servers = tester.getTopLeft(find.text('Servers').last).dy,
+          apps = tester.getTopLeft(find.text('See all').first).dy;
+      expect(servers, lessThan(apps));
+    });
+
+    test('every ready-made look can be read', () {
+      for (final (name, _, look) in looks) {
+        for (final b in Brightness.values) {
+          final c = AppColors.from(accent: look.accent, brightness: b, surface: look.surface, strong: look.strong);
+          for (final on in [c.app, c.card, c.well, c.raised]) {
+            expect(contrast(c.fgFaint, on), greaterThanOrEqualTo(4.5), reason: '$name $b');
+          }
+        }
+      }
+    });
+
+    test('every set of terminal colours can be read', () {
+      for (final t in TerminalColors.values.skip(1)) {
+        expect(t.colors, hasLength(9));
+        expect(contrast(t.colors[1], t.colors[0]), greaterThanOrEqualTo(4.5), reason: t.label);
+        for (final c in t.colors.skip(2)) {
+          expect(contrast(c, t.colors[0]), greaterThanOrEqualTo(2.5), reason: '${t.label} $c');
+        }
+      }
     });
 
     test('hex colours', () {

@@ -26,7 +26,7 @@ class Callout extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.07),
         border: Border.all(color: color.withValues(alpha: 0.22)),
-        borderRadius: BorderRadius.circular(Gap.radiusCard),
+        borderRadius: context.look.round(Gap.radiusCard),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 16, color: color)),
@@ -63,7 +63,7 @@ class DangerZone extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.error.withValues(alpha: c.dark ? 0.08 : 0.04),
         border: Border.all(color: c.error.withValues(alpha: 0.25)),
-        borderRadius: BorderRadius.circular(Gap.radiusCard),
+        borderRadius: context.look.round(Gap.radiusCard),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: context.t.title),

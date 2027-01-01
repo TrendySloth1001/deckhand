@@ -29,7 +29,7 @@ Future<void> showRestoreProgress(BuildContext context, String database, int id) 
                 )
               else
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(Gap.radiusCard),
+                  borderRadius: context.look.round(Gap.radiusCard),
                   child: SizedBox(
                     height: 260,
                     child: LogView(

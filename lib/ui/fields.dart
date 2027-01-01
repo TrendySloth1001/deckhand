@@ -63,7 +63,7 @@ class _AppTextFieldState extends State<AppTextField> {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    OutlineInputBorder border(Color color, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(Gap.radiusControl), borderSide: BorderSide(color: color, width: w));
+    OutlineInputBorder border(Color color, [double w = 1]) => OutlineInputBorder(borderRadius: context.look.round(Gap.radiusControl), borderSide: BorderSide(color: color, width: w));
     final plain = widget.code || widget.secret || widget.keyboard == TextInputType.url;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (widget.label != null) Padding(padding: const EdgeInsets.only(bottom: 5), child: ExcludeSemantics(child: Text(widget.label!, style: context.t.dim.copyWith(fontWeight: FontWeight.w500)))),
@@ -242,7 +242,7 @@ class AppSelect<T> extends StatelessWidget {
         button: true,
         label: label,
         child: InkWell(
-          borderRadius: BorderRadius.circular(Gap.radiusControl),
+          borderRadius: context.look.round(Gap.radiusControl),
           onTap: onChanged == null
               ? null
               : () async {
@@ -252,7 +252,7 @@ class AppSelect<T> extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(color: c.control, border: Border.all(color: error == null ? c.controlBorder : c.error), borderRadius: BorderRadius.circular(Gap.radiusControl)),
+            decoration: BoxDecoration(color: c.control, border: Border.all(color: error == null ? c.controlBorder : c.error), borderRadius: context.look.round(Gap.radiusControl)),
             child: Row(children: [
               Expanded(child: Text(now?.label ?? hint, maxLines: context.largeText ? null : 1, overflow: context.largeText ? null : TextOverflow.ellipsis, style: context.t.body.copyWith(fontSize: 15, color: now == null ? c.fgFaint : null))),
               Icon(LucideIcons.chevronsUpDown, size: 14, color: c.fgFaint),
@@ -278,7 +278,7 @@ class AppSegmented<T> extends StatelessWidget {
     final c = context.c;
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: c.control, border: Border.all(color: c.controlBorder), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: c.control, border: Border.all(color: c.controlBorder), borderRadius: context.look.round(8)),
       child: LayoutBuilder(builder: (context, box) {
         final stacked = context.largeText && !labelsFit(context, options.map((o) => o.label), _Segment.style(context), box.maxWidth / options.length - 2);
         final segments = [for (final o in options) _Segment(o.label, selected: o.value == value, onTap: () => onChanged(o.value))];

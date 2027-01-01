@@ -48,7 +48,7 @@ class _AppIcon extends ConsumerWidget {
       button: true,
       value: app.status.label,
       child: InkWell(
-        borderRadius: BorderRadius.circular(Gap.radiusCard),
+        borderRadius: context.look.round(Gap.radiusCard),
         onTap: () => context.push(app.kind.route(app.uuid)),
         onLongPress: () {
           HapticFeedback.mediumImpact();

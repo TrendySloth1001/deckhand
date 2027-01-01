@@ -63,7 +63,7 @@ class SummaryCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.card,
         border: Border.all(color: c.cardBorder),
-        borderRadius: BorderRadius.circular(Gap.radiusCard + 4),
+        borderRadius: context.look.round(Gap.radiusCard + 4),
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(

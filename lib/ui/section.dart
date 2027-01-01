@@ -20,7 +20,7 @@ class AppSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c;
     return Container(
-      decoration: BoxDecoration(color: c.card, border: Border.all(color: c.cardBorder), borderRadius: BorderRadius.circular(Gap.radiusCard + 2)),
+      decoration: BoxDecoration(color: c.card, border: Border.all(color: c.cardBorder), borderRadius: context.look.round(Gap.radiusCard + 2)),
       padding: const EdgeInsets.all(6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -46,7 +46,7 @@ class AppSection extends StatelessWidget {
               ),
             ),
           Container(
-            decoration: BoxDecoration(color: c.well, border: Border.all(color: c.wellBorder), borderRadius: BorderRadius.circular(Gap.radiusCard - 2)),
+            decoration: BoxDecoration(color: c.well, border: Border.all(color: c.wellBorder), borderRadius: context.look.round(Gap.radiusCard - 2)),
             clipBehavior: Clip.antiAlias,
             padding: padded ? const EdgeInsets.all(12) : EdgeInsets.zero,
             // Each row or text inside is read on its own, not the whole section in one go.
@@ -71,7 +71,7 @@ class AppCard extends StatelessWidget {
     final c = context.c;
     return Material(
       color: selected ? c.accentTint : c.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gap.radiusCard), side: BorderSide(color: selected ? c.accentText : c.cardBorder)),
+      shape: RoundedRectangleBorder(borderRadius: context.look.round(Gap.radiusCard), side: BorderSide(color: selected ? c.accentText : c.cardBorder)),
       clipBehavior: Clip.antiAlias,
       child: Semantics(container: true, button: onTap == null ? null : true, child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child))),
     );

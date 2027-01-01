@@ -45,6 +45,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/OFL.txt
+    - assets/fonts/OFL-more.txt
     - assets/logo.svg
     - assets/tech/
   fonts:
@@ -61,4 +62,46 @@ flutter:
         - asset: assets/fonts/GeistMono-400.ttf
           weight: 400
         - asset: assets/fonts/GeistMono-600.ttf
+          weight: 600
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-600.ttf
+          weight: 600
+    - family: PlexSans
+      fonts:
+        - asset: assets/fonts/PlexSans-400.ttf
+          weight: 400
+        - asset: assets/fonts/PlexSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/PlexSans-600.ttf
+          weight: 600
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree-400.ttf
+          weight: 400
+        - asset: assets/fonts/Figtree-500.ttf
+          weight: 500
+        - asset: assets/fonts/Figtree-600.ttf
+          weight: 600
+    - family: Atkinson
+      fonts:
+        - asset: assets/fonts/Atkinson-400.ttf
+          weight: 400
+        - asset: assets/fonts/Atkinson-700.ttf
+          weight: 700
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-400.ttf
+          weight: 400
+        - asset: assets/fonts/JetBrainsMono-600.ttf
+          weight: 600
+    - family: PlexMono
+      fonts:
+        - asset: assets/fonts/PlexMono-400.ttf
+          weight: 400
+        - asset: assets/fonts/PlexMono-600.ttf
           weight: 600

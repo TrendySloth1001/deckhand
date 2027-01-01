@@ -28,7 +28,7 @@ class _SitePreviewState extends State<SitePreview> {
     final c = context.c;
     // Coolify keeps http for websites behind a proxy, which have https to the outside.
     final page = Uri.parse(widget.url).replace(scheme: 'https');
-    final radius = BorderRadius.circular(Gap.radiusCard + 4);
+    final radius = context.look.round(Gap.radiusCard + 4);
     return Container(
       decoration: BoxDecoration(color: c.card, borderRadius: radius),
       foregroundDecoration: BoxDecoration(

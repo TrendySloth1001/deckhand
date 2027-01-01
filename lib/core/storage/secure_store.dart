@@ -28,7 +28,8 @@ class DeviceSecureStore implements SecureStore {
   @override
   Future<void> delete(String key) => _s.delete(key: key);
   @override
-  Future<Map<String, String>> readAll(String prefix) async => {...await _s.readAll()}..removeWhere((k, _) => !k.startsWith(prefix));
+  Future<Map<String, String>> readAll(String prefix) async =>
+      {...await _s.readAll()}..removeWhere((k, _) => !k.startsWith(prefix));
   @override
   Future<void> deleteAll(String prefix) async {
     if (prefix.isEmpty) return _s.deleteAll();

@@ -122,3 +122,17 @@ Future<void> scrollThrough(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+/// Scrolls down until [finder] is built, because a long page only has what is near the screen.
+Future<void> reach(WidgetTester tester, Finder finder) async {
+  final page = find.byWidgetPredicate((w) => w is ListView).first;
+  for (var i = 0; i < 40 && finder.evaluate().isEmpty; i++) {
+    await tester.drag(page, const Offset(0, -200));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+Future<void> editPart(WidgetTester tester, String title) async {
+  await reach(tester, find.text(title));
+  await tap(tester, inSection(title, button('Edit')));
+}

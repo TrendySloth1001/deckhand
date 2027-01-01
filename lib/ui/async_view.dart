@@ -149,7 +149,7 @@ class SkeletonList extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         label: 'Loading',
         child: Container(
-          decoration: BoxDecoration(color: context.c.card, border: Border.all(color: context.c.cardBorder), borderRadius: BorderRadius.circular(Gap.radiusCard)),
+          decoration: BoxDecoration(color: context.c.card, border: Border.all(color: context.c.cardBorder), borderRadius: context.look.round(Gap.radiusCard)),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             for (var i = 0; i < rows; i++)

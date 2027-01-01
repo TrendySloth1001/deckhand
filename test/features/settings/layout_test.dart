@@ -10,7 +10,7 @@ import 'support.dart';
 void main() {
   const pages = {
     '/more': 'Keys & Tokens',
-    '/more/appearance': 'Surfaces',
+    '/more/appearance': 'Home screen',
     '/more/connections': 'On this phone',
     '/more/notifications': 'Pushover',
     '/more/notifications/email': 'Notification events',
@@ -40,7 +40,13 @@ void main() {
       expect(find.byType(AppSwitchRow), findsWidgets);
       await tap(tester, find.byTooltip('Close'));
       await start(tester, '/more/appearance', shape: shape);
-      await tap(tester, button('Edit'));
+      for (final part in ['Colours', 'Text', 'Layout', 'Terminal', 'Home screen']) {
+        await editPart(tester, part);
+        expect(tester.takeException(), isNull, reason: part);
+        await tap(tester, button('Save'));
+      }
+      await start(tester, '/more/appearance', shape: shape);
+      await editPart(tester, 'Colours');
       await tap(tester, find.text('Custom'));
       expect(find.text('Saturation'), findsOneWidget);
       await tap(tester, button('Save'));

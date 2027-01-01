@@ -37,7 +37,7 @@ class CodeView extends StatelessWidget {
       Container(
         width: double.infinity,
         constraints: BoxConstraints(maxHeight: maxHeight),
-        decoration: BoxDecoration(color: c.control, border: Border.all(color: c.wellBorder), borderRadius: BorderRadius.circular(8)),
+        decoration: BoxDecoration(color: c.control, border: Border.all(color: c.wellBorder), borderRadius: context.look.round(8)),
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(10, 10, copyable ? 44 : 10, 10),
           child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SelectableText(code, style: context.t.code)),

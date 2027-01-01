@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/auth/session.dart';
 import '../../core/router.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../ui/ui.dart';
 
 const _tabs = [
@@ -133,7 +134,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 }
 
 /// The five main tabs on a phone, in a capsule of frosted glass. Only the open one says its name, which keeps it calm.
-class FloatingBar extends StatelessWidget {
+class FloatingBar extends ConsumerWidget {
   const FloatingBar({super.key, required this.selected, required this.onSelect});
   final int selected;
   final ValueChanged<int> onSelect;
@@ -141,7 +142,8 @@ class FloatingBar extends StatelessWidget {
   static const _inset = 6.0;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final names = ref.watch(themeProvider.select((t) => t.tabNames));
     final c = context.c;
     final shape = BorderRadius.circular(height / 2);
     return Center(
@@ -169,7 +171,7 @@ class FloatingBar extends StatelessWidget {
                 child: Row(children: [
                   for (final (i, t) in _tabs.indexed)
                     if (i == selected)
-                      _BarItem(icon: t.$3, label: t.$2, selected: true, onTap: () => onSelect(i))
+                      _BarItem(icon: t.$3, label: t.$2, selected: true, named: names, onTap: () => onSelect(i))
                     else
                       Expanded(
                         child: _BarItem(
@@ -193,10 +195,13 @@ class FloatingBar extends StatelessWidget {
 }
 
 class _BarItem extends StatelessWidget {
-  const _BarItem({required this.icon, required this.label, required this.selected, required this.onTap});
+  const _BarItem({required this.icon, required this.label, required this.selected, this.named = true, required this.onTap});
   final IconData icon;
   final String label;
   final bool selected;
+
+  /// Whether it says its name while it is open.
+  final bool named;
   final VoidCallback onTap;
 
   @override
@@ -228,7 +233,7 @@ class _BarItem extends StatelessWidget {
               decoration: BoxDecoration(color: c.accent.withValues(alpha: open), borderRadius: shape),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(icon, size: 21, color: Color.lerp(c.fgDim, c.onAccent, open)),
-                if (selected)
+                if (selected && named)
                   ClipRect(
                     child: Align(
                       alignment: Alignment.centerLeft,
@@ -266,7 +271,7 @@ class _RailItem extends StatelessWidget {
     final row = Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(color: selected ? c.selected : Colors.transparent, borderRadius: BorderRadius.circular(Gap.radiusControl)),
+      decoration: BoxDecoration(color: selected ? c.selected : Colors.transparent, borderRadius: context.look.round(Gap.radiusControl)),
       child: Row(mainAxisAlignment: showLabel ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
         Icon(icon, size: 18, color: selected ? c.accentText : c.fgFaint),
         if (showLabel) ...[const SizedBox(width: 10), Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.t.dim.copyWith(fontWeight: FontWeight.w500, color: selected ? c.fg : c.fgDim)))],
@@ -278,7 +283,7 @@ class _RailItem extends StatelessWidget {
         button: true,
         selected: selected,
         label: showLabel ? null : label,
-        child: InkWell(borderRadius: BorderRadius.circular(Gap.radiusControl), onTap: onTap, child: showLabel ? row : Tooltip(message: label, child: row)),
+        child: InkWell(borderRadius: context.look.round(Gap.radiusControl), onTap: onTap, child: showLabel ? row : Tooltip(message: label, child: row)),
       ),
     );
   }
