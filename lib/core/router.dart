@@ -32,6 +32,9 @@ abstract final class Routes {
   static String database(String uuid, {String? tab}) => _tab('/databases/$uuid', tab);
   static String service(String uuid, {String? tab}) => _tab('/services/$uuid', tab);
   static String server(String uuid, {String? tab}) => _tab('/servers/$uuid', tab);
+  /// Scan results. [kind] is application, database or service.
+  static String vulnerabilitiesOf(String kind, String uuid) => '/vulnerabilities/$kind/$uuid';
+  static String serviceDns(String uuid) => '/more/dns/services/$uuid';
   static String deployment(String uuid) => '/deployments/$uuid';
 
   /// A shell on a server, or inside a container when [container] is given.

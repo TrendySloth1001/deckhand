@@ -6,6 +6,9 @@ abstract interface class SecureStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> delete(String key);
+
+  /// Removes every entry whose key starts with [prefix]. An empty prefix removes everything.
+  Future<void> deleteAll(String prefix);
 }
 
 class DeviceSecureStore implements SecureStore {
@@ -21,6 +24,13 @@ class DeviceSecureStore implements SecureStore {
   Future<void> write(String key, String value) => _s.write(key: key, value: value);
   @override
   Future<void> delete(String key) => _s.delete(key: key);
+  @override
+  Future<void> deleteAll(String prefix) async {
+    if (prefix.isEmpty) return _s.deleteAll();
+    for (final key in (await _s.readAll()).keys) {
+      if (key.startsWith(prefix)) await _s.delete(key: key);
+    }
+  }
 }
 
 /// For tests.
@@ -32,6 +42,8 @@ class MemorySecureStore implements SecureStore {
   Future<void> write(String key, String value) async => values[key] = value;
   @override
   Future<void> delete(String key) async => values.remove(key);
+  @override
+  Future<void> deleteAll(String prefix) async => values.removeWhere((k, _) => k.startsWith(prefix));
 }
 
 final secureStoreProvider = Provider<SecureStore>((_) => const DeviceSecureStore());

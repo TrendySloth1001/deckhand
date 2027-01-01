@@ -15,26 +15,35 @@ class AppRow extends StatelessWidget {
   final bool? chevron;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Row(children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 10)],
-              Expanded(
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.t.body.copyWith(fontWeight: FontWeight.w500)),
-                  if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 2), child: DefaultTextStyle(style: context.t.caption, child: subtitle!)),
-                ]),
-              ),
-              if (trailing != null) ...[const SizedBox(width: 8), Flexible(flex: 0, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42), child: trailing!))],
-              if (chevron ?? onTap != null) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.chevron_right, size: 17, color: context.c.fgFaint)),
-            ]),
-          ),
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    // With large letters there is no room beside the title, so the trailing part moves under it.
+    final below = trailing != null && MediaQuery.textScalerOf(context).scale(14) / 14 > 1.4 && width < 600;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 10)],
+            Expanded(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.t.body.copyWith(fontWeight: FontWeight.w500)),
+                if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 2), child: DefaultTextStyle.merge(style: context.t.caption, child: subtitle!)),
+                if (below) Padding(padding: const EdgeInsets.only(top: 4), child: trailing!),
+              ]),
+            ),
+            if (trailing != null && !below) ...[
+              const SizedBox(width: 8),
+              Flexible(flex: 0, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: width * 0.42), child: trailing!)),
+            ],
+            if (chevron ?? onTap != null) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.chevron_right, size: 17, color: context.c.fgFaint)),
+          ]),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Rows with a hairline between them.

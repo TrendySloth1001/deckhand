@@ -66,7 +66,6 @@ class DeploymentHistory extends AsyncNotifier<HistoryState> {
 
   @override
   Future<HistoryState> build() async {
-    _keepForAMinute();
     final api = ref.watch(deploymentsApiProvider);
     // Read, not watched: the list of resources refreshes often and would restart all of this.
     final resources = await ref.read(allResourcesProvider.future);
@@ -77,22 +76,6 @@ class DeploymentHistory extends AsyncNotifier<HistoryState> {
     final loaded = await _firstPages(api, apps.take(appsAtOnce));
     if (ref.mounted) ref.listen(runningDeploymentsProvider, (before, now) => _onRunning(before?.value, now.value));
     return HistoryState(apps: apps, loaded: loaded);
-  }
-
-  /// Going back and forth between Home and Activity shouldn't ask for everything again,
-  /// but coming back later should.
-  void _keepForAMinute() {
-    ref.keepAlive();
-    DateTime? leftAt;
-    ref.onCancel(() => leftAt = DateTime.now());
-    ref.onResume(() {
-      final left = leftAt;
-      if (left == null || DateTime.now().difference(left) < const Duration(minutes: 1)) return;
-      // Not allowed while the widget that came back is still being built.
-      Future.microtask(() {
-        if (ref.mounted) ref.invalidateSelf();
-      });
-    });
   }
 
   Future<Map<String, AppHistory>> _firstPages(DeploymentsApi api, Iterable<ResourceSummary> apps) async {

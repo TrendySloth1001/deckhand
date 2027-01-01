@@ -40,6 +40,8 @@ class _DatabaseScreenState extends ConsumerState<DatabaseScreen> {
 
   Future<void> _refresh() async {
     if (_tab == 'backups') ref.invalidate(backupsProvider(widget.uuid));
+    final db = ref.read(databaseProvider(widget.uuid)).value;
+    if (db != null) refreshSections(ref, ResourceRef(kind: ResourceKind.database, uuid: db.uuid, name: db.name));
     ref.invalidate(databaseProvider(widget.uuid));
     await ref.read(databaseProvider(widget.uuid).future);
   }

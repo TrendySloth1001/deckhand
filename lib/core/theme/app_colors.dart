@@ -205,16 +205,16 @@ class AppText {
   const AppText(this._c);
   final AppColors _c;
 
-  static const mono = 'GeistMono';
+  static const sans = 'Geist', mono = 'GeistMono';
 
-  TextStyle get page => TextStyle(fontSize: 20, height: 1.3, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: _c.fg);
-  TextStyle get title => TextStyle(fontSize: 14, height: 1.4, fontWeight: FontWeight.w600, color: _c.fg);
-  TextStyle get section => TextStyle(fontSize: 13, height: 1.5, fontWeight: FontWeight.w600, color: _c.fgDim);
-  TextStyle get body => TextStyle(fontSize: 14, height: 1.45, color: _c.fg);
-  TextStyle get dim => TextStyle(fontSize: 13, height: 1.45, color: _c.fgDim);
-  TextStyle get caption => TextStyle(fontSize: 12, height: 1.4, color: _c.fgFaint);
+  TextStyle get page => TextStyle(fontFamily: sans, fontSize: 20, height: 1.3, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: _c.fg);
+  TextStyle get title => TextStyle(fontFamily: sans, fontSize: 14, height: 1.4, fontWeight: FontWeight.w600, color: _c.fg);
+  TextStyle get section => TextStyle(fontFamily: sans, fontSize: 13, height: 1.5, fontWeight: FontWeight.w600, color: _c.fgDim);
+  TextStyle get body => TextStyle(fontFamily: sans, fontSize: 14, height: 1.45, color: _c.fg);
+  TextStyle get dim => TextStyle(fontFamily: sans, fontSize: 13, height: 1.45, color: _c.fgDim);
+  TextStyle get caption => TextStyle(fontFamily: sans, fontSize: 12, height: 1.4, color: _c.fgFaint);
   TextStyle get code => TextStyle(fontFamily: mono, fontSize: 12.5, height: 1.5, color: _c.fg);
-  TextStyle get number => TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: _c.fg, fontFeatures: const [FontFeature.tabularFigures()]);
+  TextStyle get number => TextStyle(fontFamily: sans, fontSize: 22, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: _c.fg, fontFeatures: const [FontFeature.tabularFigures()]);
 }
 
 extension AppThemeContext on BuildContext {

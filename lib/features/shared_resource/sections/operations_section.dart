@@ -157,7 +157,7 @@ class ResourceOperationsSection extends ConsumerWidget {
         AppRow(
           leading: const RowIcon(LucideIcons.server),
           title: 'Migrate',
-          subtitle: const Text('To another server. The resource is stopped.'),
+          subtitle: const Text('To another server. The resource is stopped. Coolify does not offer this on its website yet, so back up first.'),
           onTap: () => _migrate(context, ref),
         ),
       ],

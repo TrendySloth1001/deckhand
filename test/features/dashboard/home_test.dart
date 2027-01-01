@@ -13,7 +13,7 @@ import '../../support/app.dart';
 import 'support.dart';
 
 void main() {
-  appTest('home shows trouble first, then servers, projects and deployments', (tester) async {
+  testApp('home shows trouble first, then servers, projects and deployments', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.home, size: const Size(390, 3000));
     expect(find.text('Test Coolify'), findsOneWidget);
@@ -29,7 +29,7 @@ void main() {
     expect(find.text('All good'), findsNothing);
   });
 
-  appTest('home shows a running deployment and can cancel it', (tester) async {
+  testApp('home shows a running deployment and can cancel it', (tester) async {
     final mock = await startMock(tester, speed: 0.01);
     final r = await ask(tester, mock, '/deploy', method: 'POST', body: {'uuid': id('appstorefront')});
     final uuid = r['deployments'][0]['deployment_uuid'] as String;
@@ -41,14 +41,14 @@ void main() {
     expect(find.text('Deploying now'), findsNothing);
   });
 
-  appTest('home says so when Coolify does not answer', (tester) async {
+  testApp('home says so when Coolify does not answer', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.home, token: 'wrong');
     expect(find.text('Sign in again'), findsWidgets);
     expect(find.text('All good'), findsNothing);
   });
 
-  appTest('a server row shows live usage only when SSH is set up', (tester) async {
+  testApp('a server row shows live usage only when SSH is set up', (tester) async {
     const server = ServerSummary(uuid: 's', name: 'one', status: ResourceStatus('Ready', Tone.success), ok: true);
     Future<void> show(bool ready) => tester.pumpWidget(
       ProviderScope(

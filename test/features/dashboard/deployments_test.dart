@@ -12,7 +12,7 @@ import 'support.dart';
 const tall = Size(390, 3000);
 
 void main() {
-  appTest('activity merges the history, filters it and loads older ones', (tester) async {
+  testApp('activity merges the history, filters it and loads older ones', (tester) async {
     final mock = await startMock(tester);
     final app = await openApp(tester, mock, Routes.activity, size: tall);
     List<Deployment> shown() => [
@@ -40,7 +40,7 @@ void main() {
     expect(app.read(deploymentHistoryProvider).requireValue.hasOlder(app: id('appstorefront')), isFalse);
   });
 
-  appTest('a deployment that ends moves from running to recent by itself', (tester) async {
+  testApp('a deployment that ends moves from running to recent by itself', (tester) async {
     final mock = await startMock(tester, speed: 20);
     await openApp(tester, mock, Routes.activity, size: tall);
     final r = await ask(tester, mock, '/deploy', method: 'POST', body: {'uuid': id('appreports')});
@@ -57,7 +57,7 @@ void main() {
     expect(rows.first.deployment.status, 'finished');
   });
 
-  appTest('deploying by tag from a button starts deployments', (tester) async {
+  testApp('deploying by tag from a button starts deployments', (tester) async {
     final mock = await startMock(tester, speed: 0.01);
     await openApp(tester, mock, Routes.activity);
     await tapAndSettle(tester, find.byTooltip('Deploy'));
@@ -68,7 +68,7 @@ void main() {
     expect(await ask(tester, mock, '/deployments'), isNotEmpty);
   });
 
-  appTest('a failed deployment shows its log, hidden lines, search and details', (tester) async {
+  testApp('a failed deployment shows its log, hidden lines, search and details', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.deployment(id('deployfailed')));
     Finder line(String text) => find.textContaining(text, findRichText: true);
@@ -84,7 +84,7 @@ void main() {
     expect(find.text('Webhook'), findsOneWidget);
   });
 
-  appTest('redeploy starts a new deployment and opens it', (tester) async {
+  testApp('redeploy starts a new deployment and opens it', (tester) async {
     final mock = await startMock(tester, speed: 0.01);
     final app = await openApp(tester, mock, Routes.deployment(id('deployfinished')));
     await tapAndSettle(tester, find.text('Redeploy'));
@@ -100,13 +100,13 @@ void main() {
     expect(find.text('Redeploy'), findsOneWidget);
   });
 
-  appTest('without read:sensitive the log explains itself', (tester) async {
+  testApp('without read:sensitive the log explains itself', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.deployment(id('deployfailed')), token: MockCoolify.deployToken);
     expect(find.text('Logs are hidden'), findsOneWidget);
   });
 
-  appTest('a token that may not deploy gets a plain reason', (tester) async {
+  testApp('a token that may not deploy gets a plain reason', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.deployment(id('deployfailed')), token: MockCoolify.readToken);
     await tapAndSettle(tester, find.text('Redeploy'));
@@ -116,7 +116,7 @@ void main() {
     expect(await ask(tester, mock, '/deployments'), isEmpty);
   });
 
-  appTest('an unknown deployment says it is not there', (tester) async {
+  testApp('an unknown deployment says it is not there', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.deployment('nothere'));
     expect(find.text('Not found'), findsOneWidget);

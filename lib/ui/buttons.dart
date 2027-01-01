@@ -83,7 +83,7 @@ class _AppButtonState extends State<AppButton> {
                 color: bg,
                 borderRadius: BorderRadius.circular(Gap.radiusControl),
                 border: Border.all(color: border),
-                boxShadow: widget.kind == ButtonKind.ghost || _down || c.dark && widget.kind == ButtonKind.normal ? null : [BoxShadow(color: depth, offset: const Offset(0, 1))],
+                boxShadow: !on && !busy || _down || widget.kind == ButtonKind.ghost || widget.kind == ButtonKind.danger || c.dark && widget.kind == ButtonKind.normal ? null : [BoxShadow(color: depth, offset: const Offset(0, 1))],
               ),
               child: content,
             ),

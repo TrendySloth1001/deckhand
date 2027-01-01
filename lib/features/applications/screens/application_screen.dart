@@ -53,6 +53,7 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
     ref.invalidate(appDnsProvider(widget.uuid));
     ref.invalidate(appSecurityProvider);
     ref.invalidate(appServersProvider(widget.uuid));
+    refreshSections(ref, ResourceRef(kind: ResourceKind.application, uuid: widget.uuid, name: ''));
     try {
       final _ = await ref.refresh(applicationProvider(widget.uuid).future);
     } catch (_) {

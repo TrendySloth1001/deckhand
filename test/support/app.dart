@@ -14,11 +14,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../tool/mock/mock_coolify.dart';
 
+/// A test that opens the app. It closes the app at the end of its body, because the framework
+/// looks for running timers before any addTearDown, and idle connections have one.
+void testApp(String name, Future<void> Function(WidgetTester tester) body) => testWidgets(name, (tester) async {
+  await body(tester);
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 25));
+});
+
 /// Starts the whole app against [mock], signed in and unlocked, at [location].
 /// Any overflow or exception while drawing fails the test.
 ///
 /// ```dart
-/// testWidgets('shows servers', (tester) async {
+/// testApp('shows servers', (tester) async {
 ///   final mock = (await tester.runAsync(() => MockCoolify.start(speed: 50)))!;
 ///   addTearDown(() => tester.runAsync(mock.stop));
 ///   await openApp(tester, mock, Routes.servers);

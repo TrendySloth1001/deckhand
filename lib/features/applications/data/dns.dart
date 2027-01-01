@@ -1,15 +1,8 @@
-import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/json.dart';
 import '../../../core/api/providers.dart';
-import '../../../core/auth/session.dart';
 
 class DnsHost {
   DnsHost(Json j)
@@ -54,13 +47,7 @@ final appDnsProvider = FutureProvider.autoDispose.family<AppDns, String>(
   (ref, uuid) async => AppDns(await ref.watch(apiProvider).getObject('/applications/$uuid/dns')),
 );
 
-final dnsWriterProvider = Provider<DnsWriter>((ref) {
-  final c = ref.watch(sessionProvider.select((s) => s.value?.active));
-  if (c == null) throw const ApiException(ApiErrorKind.unauthenticated, 'Sign in first.');
-  final api = ApiClient(baseUrl: c.baseUrl, token: c.token, adapter: _ConflictAdapter());
-  ref.onDispose(api.close);
-  return DnsWriter(api);
-});
+final dnsWriterProvider = Provider<DnsWriter>((ref) => DnsWriter(ref.watch(apiProvider)));
 
 class DnsWriter {
   const DnsWriter(this._api);
@@ -78,35 +65,4 @@ class DnsWriter {
     );
     return r is Map && r['message'] is String ? r['message'] as String : 'Done';
   }
-}
-
-/// A DNS answer 409 has one `conflict`, and the app's client only keeps the list `conflicts`.
-class _ConflictAdapter implements HttpClientAdapter {
-  final _inner = IOHttpClientAdapter(createHttpClient: () => HttpClient()..idleTimeout = const Duration(seconds: 20));
-
-  @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
-    final r = await _inner.fetch(options, body, cancel);
-    if (r.statusCode != 409) return r;
-    final bytes = await r.stream.fold(BytesBuilder(), (all, part) => all..add(part));
-    var out = bytes.takeBytes();
-    try {
-      final j = jsonDecode(utf8.decode(out));
-      if (j is Map && j['conflict'] is Map) {
-        out = utf8.encode(
-          jsonEncode({
-            ...j,
-            'conflicts': [j['conflict']],
-          }),
-        );
-      }
-    } on FormatException {
-      // Not JSON: passed on as it came.
-    }
-    final headers = {...r.headers}..remove('content-length');
-    return ResponseBody.fromBytes(out, r.statusCode, headers: headers);
-  }
-
-  @override
-  void close({bool force = false}) => _inner.close(force: force);
 }

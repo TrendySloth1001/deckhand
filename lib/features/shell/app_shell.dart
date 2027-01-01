@@ -42,7 +42,7 @@ class AppShell extends ConsumerWidget {
       final labels = MediaQuery.sizeOf(context).width >= 1100;
       return Material(
         color: c.app,
-        child: Row(children: [
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             width: labels ? 208 : 68,
             decoration: BoxDecoration(color: c.card, border: Border(right: BorderSide(color: c.cardBorder))),

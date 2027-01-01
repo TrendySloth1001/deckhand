@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router.dart';
 import '../../../ui/ui.dart';
 import '../../shared_resource/shared_resource.dart';
 import '../data/repository.dart';
@@ -60,7 +62,10 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
       actions: [if (links.isNotEmpty) LinksButton(links)],
       tabs: AppTabs(tabs: _tabs, selected: _tab, onSelect: (t) => setState(() => _tab = t)),
       bottomBar: service == null ? null : ServiceActionBar(service),
-      onRefresh: () => ref.refresh(provider.future),
+      onRefresh: () {
+        if (resource != null) refreshSections(ref, resource);
+        return ref.refresh(provider.future);
+      },
       body: logs ? ServiceLogsTab(service, resource!) : null,
       children: logs
           ? null
@@ -82,7 +87,29 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
     'tasks' => ScheduledTasksSection(resource),
     'containers' => ContainersSection(resource),
     'manage' => SectionStack(
-      children: [TagsSection(resource), ResourceOperationsSection(resource), DangerSection(resource)],
+      children: [
+        AppSection(
+          title: 'Security and DNS',
+          padded: false,
+          child: AppRows(
+            children: [
+              AppRow(
+                title: 'Vulnerabilities',
+                leading: const RowIcon(LucideIcons.shieldAlert),
+                onTap: () => context.push(Routes.vulnerabilitiesOf('service', service.uuid)),
+              ),
+              AppRow(
+                title: 'DNS records',
+                leading: const RowIcon(LucideIcons.globe),
+                onTap: () => context.push(Routes.serviceDns(service.uuid)),
+              ),
+            ],
+          ),
+        ),
+        TagsSection(resource),
+        ResourceOperationsSection(resource),
+        DangerSection(resource),
+      ],
     ),
     _ => ServiceOverviewTab(service, place),
   };

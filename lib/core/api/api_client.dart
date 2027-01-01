@@ -50,7 +50,7 @@ class ApiClient {
   Future<dynamic> get(String path, {Map<String, dynamic>? query, CancelToken? cancel}) => _send('GET', path, query: query, cancel: cancel);
   Future<dynamic> post(String path, {Object? body, Map<String, dynamic>? query, CancelToken? cancel, Duration? timeout, void Function(int, int)? onSend}) =>
       _send('POST', path, body: body, query: query, cancel: cancel, timeout: timeout, onSend: onSend);
-  Future<dynamic> patch(String path, {Object? body}) => _send('PATCH', path, body: body);
+  Future<dynamic> patch(String path, {Object? body, Map<String, dynamic>? query}) => _send('PATCH', path, body: body, query: query);
   Future<dynamic> put(String path, {Object? body}) => _send('PUT', path, body: body);
   Future<dynamic> delete(String path, {Object? body, Map<String, dynamic>? query}) => _send('DELETE', path, body: body, query: query);
 
@@ -114,7 +114,7 @@ ApiException toApiException(DioException e) {
     401 => ApiException(ApiErrorKind.unauthenticated, 'Coolify no longer accepts this token.', status: status),
     403 => ApiException(ApiErrorKind.forbidden, said ?? "Your token isn't allowed to do this.", status: status),
     404 => ApiException(ApiErrorKind.notFound, said ?? 'This no longer exists on the server.', status: status),
-    400 || 409 || 422 => ApiException(ApiErrorKind.validation, said ?? 'Some details need fixing.', status: status, fieldErrors: fields, conflicts: data is Map ? jsonList(data['conflicts']) : const []),
+    400 || 409 || 422 => ApiException(ApiErrorKind.validation, said ?? 'Some details need fixing.', status: status, fieldErrors: fields, conflicts: data is! Map ? const [] : data['conflict'] is Map ? jsonList([data['conflict']]) : jsonList(data['conflicts'])),
     429 => ApiException(ApiErrorKind.rateLimited, 'Too many requests. Wait a moment and try again.', status: status),
     >= 500 => ApiException(ApiErrorKind.server, said ?? 'Coolify had a problem (error $status).', status: status),
     _ => ApiException(ApiErrorKind.other, said ?? 'Something went wrong (error $status).', status: status),

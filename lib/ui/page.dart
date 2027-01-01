@@ -79,7 +79,7 @@ class AppPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Semantics(header: true, child: titleWidget ?? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.t.page.copyWith(fontSize: canPop ? 17 : 20))),
-            if (subtitle != null) DefaultTextStyle(style: context.t.caption, maxLines: 1, overflow: TextOverflow.ellipsis, child: subtitle!),
+            if (subtitle != null) DefaultTextStyle.merge(style: context.t.caption, maxLines: 1, overflow: TextOverflow.ellipsis, child: subtitle!),
           ],
         ),
         actions: [...actions, const SizedBox(width: 4)],

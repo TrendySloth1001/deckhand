@@ -1,15 +1,8 @@
-import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/json.dart';
 import '../../../core/api/providers.dart';
-import '../../../core/auth/session.dart';
 
 class DnsZone {
   DnsZone(Json j)
@@ -64,13 +57,7 @@ final serviceDnsProvider = FutureProvider.autoDispose.family<ServiceDns, String>
   (ref, uuid) async => ServiceDns(await ref.watch(apiProvider).getObject('/services/$uuid/dns')),
 );
 
-final serviceDnsWriterProvider = Provider<ServiceDnsWriter>((ref) {
-  final c = ref.watch(sessionProvider.select((s) => s.value?.active));
-  if (c == null) throw const ApiException(ApiErrorKind.unauthenticated, 'Sign in first.');
-  final api = ApiClient(baseUrl: c.baseUrl, token: c.token, adapter: _ConflictAdapter());
-  ref.onDispose(api.close);
-  return ServiceDnsWriter(api);
-});
+final serviceDnsWriterProvider = Provider<ServiceDnsWriter>((ref) => ServiceDnsWriter(ref.watch(apiProvider)));
 
 class ServiceDnsWriter {
   const ServiceDnsWriter(this._api);
@@ -88,33 +75,4 @@ class ServiceDnsWriter {
     );
     return r is Map<String, dynamic> ? r.str('message') ?? 'Done' : 'Done';
   }
-}
-
-/// A DNS answer 409 has one `conflict`, and the app's client only keeps a list called `conflicts`.
-class _ConflictAdapter implements HttpClientAdapter {
-  final _inner = IOHttpClientAdapter(createHttpClient: () => HttpClient()..idleTimeout = const Duration(seconds: 20));
-
-  @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
-    final r = await _inner.fetch(options, body, cancel);
-    if (r.statusCode != 409) return r;
-    final all = await r.stream.fold(BytesBuilder(), (b, part) => b..add(part));
-    var out = all.takeBytes();
-    try {
-      if (jsonDecode(utf8.decode(out)) case {'conflict': final Map conflict, 'message': final Object message}) {
-        out = utf8.encode(
-          jsonEncode({
-            'message': message,
-            'conflicts': [conflict],
-          }),
-        );
-      }
-    } on FormatException {
-      // Not JSON: passed on as it came.
-    }
-    return ResponseBody.fromBytes(out, 409, headers: {...r.headers}..remove('content-length'));
-  }
-
-  @override
-  void close({bool force = false}) => _inner.close(force: force);
 }

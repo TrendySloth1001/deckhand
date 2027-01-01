@@ -15,7 +15,7 @@ Future<void> type(WidgetTester tester, String text) async {
 }
 
 void main() {
-  appTest('search finds every kind of thing and opens it', (tester) async {
+  testApp('search finds every kind of thing and opens it', (tester) async {
     final mock = await startMock(tester);
     final app = await openApp(tester, mock, Routes.search, size: tall);
     expect(find.text('Pages'), findsOneWidget);
@@ -39,7 +39,7 @@ void main() {
     expect(app.read(routerProvider).state.uri.path, Routes.application(id('appcheckout')));
   });
 
-  appTest('the audit log pages, filters and shows an event', (tester) async {
+  testApp('the audit log pages, filters and shows an event', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.audit, size: tall);
     expect(find.text('1–25 of 72'), findsOneWidget);
@@ -59,7 +59,7 @@ void main() {
     expect(find.text('No activity found'), findsOneWidget);
   });
 
-  appTest('the audit log says what a limited token misses', (tester) async {
+  testApp('the audit log says what a limited token misses', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.audit, size: tall, token: MockCoolify.readToken);
     await tapAndSettle(tester, find.text('Deployment triggered').first);
@@ -67,7 +67,7 @@ void main() {
     expect(find.text('IP address'), findsNothing);
   });
 
-  appTest('vulnerabilities by resource, status and severity', (tester) async {
+  testApp('vulnerabilities by resource, status and severity', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.vulnerabilities, size: tall);
     expect(find.text('guides'), findsNothing);
@@ -86,14 +86,14 @@ void main() {
     expect(find.text('Read the advisory'), findsOneWidget);
   });
 
-  appTest('a resource that is not scanned says why', (tester) async {
+  testApp('a resource that is not scanned says why', (tester) async {
     final mock = await startMock(tester);
     await openApp(tester, mock, '/vulnerabilities/application/${id('appguides')}');
     expect(find.text('Not scanned'), findsOneWidget);
     expect(find.text('Open server'), findsOneWidget);
   });
 
-  appTest('errors can be tried again', (tester) async {
+  testApp('errors can be tried again', (tester) async {
     final mock = await startMock(tester);
     final app = await openApp(tester, mock, Routes.audit, token: 'wrong');
     for (final route in [Routes.audit, Routes.vulnerabilities, Routes.search, Routes.activity]) {

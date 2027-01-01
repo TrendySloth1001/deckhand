@@ -27,16 +27,16 @@ A feature may import `core`, `ui`, and `features/shared_resource`. Features don'
 ## Stages
 - [x] 1. Foundation: theme, components, API client, sign-in, app lock, router, contracts
 - [x] 2. Mock Coolify server
-- [ ] 3. Sections, built in parallel
-  - [ ] Dashboard, deployments, search, audit log
-  - [ ] Projects, environments, creating resources
-  - [ ] Applications
-  - [ ] Databases and backups
-  - [ ] Services
-  - [ ] Servers
-  - [ ] Terminal, SSH keys, live usage
-  - [ ] Shared resource sections: variables, storage, tasks, logs, tags, DNS, security, danger zone
-  - [ ] Settings: keys, notifications, storage, sources, shared variables, team, email, appearance
+- [x] 3. Sections, built in parallel
+  - [x] Dashboard, deployments, search, audit log
+  - [x] Projects, environments, creating resources
+  - [x] Applications
+  - [x] Databases and backups
+  - [x] Services
+  - [x] Servers
+  - [x] Terminal, SSH keys, live usage
+  - [x] Shared resource sections: variables, storage, tasks, logs, tags, DNS, security, danger zone
+  - [x] Settings: keys, notifications, storage, sources, shared variables, team, email, appearance
 - [ ] 4. Whole-app checks: analyzer, tests, API coverage against openapi.yaml
 - [ ] 5. Reviews: security, correctness against the API, design and accessibility; fix what they find
 - [ ] 6. Run on the iPhone simulator (main), then a shorter Android check: light, dark, small, large; fix

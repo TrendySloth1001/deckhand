@@ -38,7 +38,7 @@ void main() {
     }
   });
 
-  testWidgets('the app opens signed in, on a phone and a tablet', (tester) async {
+  testApp('the app opens signed in, on a phone and a tablet', (tester) async {
     final mock = (await tester.runAsync(() => MockCoolify.start(speed: 50)))!;
     addTearDown(() => tester.runAsync(mock.stop));
     await openApp(tester, mock, Routes.servers);

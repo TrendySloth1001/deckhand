@@ -23,7 +23,7 @@ void main() {
     ('tablet', Size(1200, 900), 1.0, Brightness.light),
   ];
   for (final (name, size, scale, brightness) in looks) {
-    appTest('fits on a $name', (tester) async {
+    testApp('fits on a $name', (tester) async {
       final mock = await startMock(tester);
       final app = await openApp(tester, mock, Routes.home, size: size, textScale: scale, brightness: brightness);
       for (final MapEntry(key: route, value: text) in screens.entries) {

@@ -8,13 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../tool/mock/mock_coolify.dart';
 import '../../support/app.dart';
 
-/// A test that closes the app at the end of its body. The framework looks for running timers before
-/// the clean-up in openApp, and idle connections have one of 20 seconds.
-void appTest(String name, Future<void> Function(WidgetTester tester) body) => testWidgets(name, (tester) async {
-  await body(tester);
-  await tester.pumpWidget(const SizedBox());
-  await tester.pump(const Duration(seconds: 25));
-});
 
 Future<MockCoolify> startMock(WidgetTester tester, {double speed = 50}) async {
   // openApp does this too, but some tests ask the mock before that.

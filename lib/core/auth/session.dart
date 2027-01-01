@@ -166,5 +166,7 @@ class SessionController extends AsyncNotifier<Session> {
   Future<void> signOut(String id) async {
     final left = [for (final c in state.requireValue.connections) if (c.id != id) c];
     await _save(Session(connections: left, activeId: left.firstOrNull?.id));
+    // Addresses and fingerprints saved for its servers go too.
+    await _store.deleteAll('ssh.server.v1.$id.');
   }
 }

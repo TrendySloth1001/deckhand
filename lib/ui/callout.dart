@@ -32,7 +32,7 @@ class Callout extends StatelessWidget {
         Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 16, color: color)),
         const SizedBox(width: 10),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (title != null) Text(title!, style: context.t.dim.copyWith(fontWeight: FontWeight.w600, color: color)),
             Text(text, style: context.t.dim),
             if (action != null) Padding(padding: const EdgeInsets.only(top: 6), child: action!),
