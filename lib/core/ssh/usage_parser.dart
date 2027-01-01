@@ -35,8 +35,46 @@ class CpuCounters {
   }
 }
 
+/// What the interface that leads to the internet has carried since the server started.
+@immutable
+class NetCounters {
+  const NetCounters({required this.interface, required this.received, required this.sent, required this.seconds});
+  final String interface;
+  final int received, sent;
+
+  /// The server's own clock, because the phone's readings arrive with a delay that varies.
+  final double seconds;
+
+  static NetCounters? parse(List<String>? lines, double? seconds) {
+    // The first line is from the routing table, and the others are from /proc/net/dev.
+    final name = lines?.firstOrNull?.trim().split(RegExp(r'\s+')).first ?? '';
+    if (name.isEmpty || seconds == null) return null;
+    for (final l in lines!.skip(1)) {
+      final colon = l.indexOf(':');
+      if (colon < 0 || l.substring(0, colon).trim() != name) continue;
+      final n = [for (final p in l.substring(colon + 1).trim().split(RegExp(r'\s+'))) int.tryParse(p)];
+      if (n.length < 9 || n[0] == null || n[8] == null) return null;
+      return NetCounters(interface: name, received: n[0]!, sent: n[8]!, seconds: seconds);
+    }
+    return null;
+  }
+
+  /// Null if there is nothing to compare with, as after a restart.
+  static ({double received, double sent})? speed(NetCounters? before, NetCounters? after) {
+    if (before == null || after == null || before.interface != after.interface) return null;
+    final s = after.seconds - before.seconds;
+    final received = after.received - before.received, sent = after.sent - before.sent;
+    return s <= 0 || received < 0 || sent < 0 ? null : (received: received / s, sent: sent / s);
+  }
+}
+
 /// The answer to `serverUsageCommand`, and the counters to compare the next one with.
-({ServerUsage usage, CpuCounters? cpu}) parseServerUsage(String out, {required DateTime at, CpuCounters? before}) {
+({ServerUsage usage, CpuCounters? cpu, NetCounters? net}) parseServerUsage(
+  String out, {
+  required DateTime at,
+  CpuCounters? before,
+  NetCounters? netBefore,
+}) {
   final parts = <String, List<String>>{};
   var lines = <String>[];
   for (final line in const LineSplitter().convert(out)) {
@@ -50,8 +88,11 @@ class CpuCounters {
   final cpu = CpuCounters.parse(first('@cpu') ?? '');
   final total = _memory(parts['@memory'], 'MemTotal'), available = _memory(parts['@memory'], 'MemAvailable');
   final disk = _disk(parts['@disk']);
+  final uptime = _positive(first('@uptime'));
+  final net = NetCounters.parse(parts['@net'], uptime), speed = NetCounters.speed(netBefore, net);
   return (
     cpu: cpu,
+    net: net,
     usage: ServerUsage(
       at: at,
       cpuPercent: CpuCounters.busy(CpuCounters.parse(first('@cpu0') ?? '') ?? before, cpu),
@@ -60,7 +101,9 @@ class CpuCounters {
       diskUsed: disk?.used,
       diskTotal: disk?.total,
       load1: _positive(first('@load')),
-      uptime: switch (_positive(first('@uptime'))) {
+      netIn: speed?.received,
+      netOut: speed?.sent,
+      uptime: switch (uptime) {
         null => null,
         final s => Duration(seconds: s.floor()),
       },

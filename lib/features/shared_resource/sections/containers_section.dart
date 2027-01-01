@@ -74,7 +74,7 @@ class ContainersSection extends ConsumerWidget {
             );
           }
           return AppRows(
-            children: [for (final c in mine) _ContainerRow(c, server: server, resource: resource)],
+            children: [for (final c in mine) _ContainerRow(c, history: usage, server: server, resource: resource)],
           );
         },
       ),
@@ -83,14 +83,17 @@ class ContainersSection extends ConsumerWidget {
 }
 
 class _ContainerRow extends StatelessWidget {
-  const _ContainerRow(this.usage, {required this.server, required this.resource});
+  const _ContainerRow(this.usage, {required this.history, required this.server, required this.resource});
   final ContainerUsage usage;
+  final UsageHistory history;
   final String server;
   final ResourceRef resource;
 
   @override
   Widget build(BuildContext context) {
     final used = usage.memUsed, limit = usage.memLimit;
+    final past = history.of(usage.name);
+    final times = [for (final s in history.containerSamples) s.at];
     final memory = used == null || limit == null || limit == 0 ? null : used / limit * 100;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.xs, Gap.m),
@@ -120,6 +123,31 @@ class _ContainerRow extends StatelessWidget {
                   percent: memory,
                   text: limit == null ? bytes(used) : '${bytes(used)} of ${bytes(limit)}',
                 ),
+                if (past.nonNulls.length > 1) ...[
+                  ChartBlock(
+                    'CPU over time',
+                    UsageChart(
+                      label: 'CPU',
+                      height: 90,
+                      times: times,
+                      lines: [
+                        ChartLine('CPU', [for (final p in past) p?.cpuPercent]),
+                      ],
+                    ),
+                  ),
+                  ChartBlock(
+                    'Memory over time',
+                    UsageChart(
+                      label: 'Memory',
+                      height: 90,
+                      times: times,
+                      unit: ChartUnit.memory,
+                      lines: [
+                        ChartLine('Memory', [for (final p in past) p?.memUsed?.toDouble()]),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

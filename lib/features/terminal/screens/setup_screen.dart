@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/app_lock.dart';
+import '../../../core/auth/session.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../core/ssh/old_keys_section.dart';
@@ -137,6 +138,13 @@ class _SetupState extends ConsumerState<_Setup> {
     });
   }
 
+  /// Coolify's own name often leads to Cloudflare or another proxy, which carries web pages but not SSH.
+  bool get _throughProxy => switch (_problem) {
+    SshException(kind: SshErrorKind.unreachable) =>
+      widget.target.host == ref.read(sessionProvider).value?.active?.host,
+    _ => false,
+  };
+
   void _open() => widget.onOpen == null ? context.push(Routes.shell(_uuid)) : widget.onOpen!();
 
   @override
@@ -166,6 +174,12 @@ class _SetupState extends ConsumerState<_Setup> {
             tone: Tone.error,
             action: changed ? AppButton('Review the new key', onPressed: _reviewKey) : null,
           ),
+        if (_throughProxy)
+          const Callout(
+            'This is the web address of your Coolify. If it goes through Cloudflare or another proxy, SSH can\'t use it. '
+            "Tap Edit below and enter the server's own IP address.",
+            tone: Tone.warning,
+          ),
         if (!ready) _explain(context),
         EditableSection(
           title: 'Address',
@@ -176,7 +190,7 @@ class _SetupState extends ConsumerState<_Setup> {
         if (setup == null && widget.server.onlyInsideCoolify)
           Callout(
             'Coolify reaches this server as ${widget.server.ip}, which only works from inside Coolify. '
-            'The address above is that of your Coolify. Change it if SSH uses another one.',
+            "The address above is that of your Coolify. If that goes through Cloudflare, enter the server's own IP address.",
           ),
         PhoneKeySection(user: t.user),
         const OldKeysSection(),

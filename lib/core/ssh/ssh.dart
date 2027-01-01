@@ -52,11 +52,16 @@ class ServerUsage {
     this.diskTotal,
     this.load1,
     this.uptime,
+    this.netIn,
+    this.netOut,
   });
   final DateTime at;
   final double? cpuPercent;
   final int? memUsed, memTotal, diskUsed, diskTotal;
   final double? load1;
+
+  /// Bytes each second since the reading before, on the interface that leads to the internet.
+  final double? netIn, netOut;
   final Duration? uptime;
 }
 
@@ -68,13 +73,24 @@ class ContainerUsage {
   final int? memUsed, memLimit;
 }
 
+/// All running containers at one moment.
+typedef ContainersAt = ({DateTime at, List<ContainerUsage> containers});
+
 @immutable
 class UsageHistory {
-  const UsageHistory({this.samples = const [], this.containers = const []});
+  const UsageHistory({this.samples = const [], this.containerSamples = const []});
 
   /// Oldest first, for a graph. Only what was read while the app was open.
   final List<ServerUsage> samples;
-  final List<ContainerUsage> containers;
+
+  /// Oldest first too, but read less often.
+  final List<ContainersAt> containerSamples;
+  List<ContainerUsage> get containers => containerSamples.lastOrNull?.containers ?? const [];
+
+  /// One container's readings. Null where it wasn't running.
+  List<ContainerUsage?> of(String container) => [
+    for (final s in containerSamples) s.containers.where((c) => c.name == container).firstOrNull,
+  ];
   ServerUsage? get latest => samples.isEmpty ? null : samples.last;
 }
 

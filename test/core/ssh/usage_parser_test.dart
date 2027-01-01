@@ -27,6 +27,18 @@ void main() {
     expect(parseServerUsage(usageOutput(busy: 1, idle: 2), at: at, before: b.cpu).usage.cpuPercent, isNull);
   });
 
+  test('network speed comes from two readings of the interface that leads to the internet', () {
+    final a = parseServerUsage(usageOutput(received: 1000, up: 100), at: at);
+    expect((a.net!.interface, a.net!.received, a.net!.sent), ('eth0', 1000, 2000));
+    expect(a.usage.netIn, isNull);
+    final b = parseServerUsage(usageOutput(received: 6000, up: 105), at: at, netBefore: a.net);
+    expect((b.usage.netIn, b.usage.netOut), (1000, 2000));
+    // After a restart the counters begin again.
+    expect(parseServerUsage(usageOutput(received: 5, up: 3), at: at, netBefore: b.net).usage.netIn, isNull);
+    // No route to the internet.
+    expect(parseServerUsage('@uptime\n5 5\n@net\n\nlo: 1 1 1 1 1 1 1 1 1 1', at: at).net, isNull);
+  });
+
   test('waiting for the disk counts as idle, and guests are not counted twice', () {
     final a = CpuCounters.parse('cpu 0 0 0 0 0 0 0 0 0 0');
     final b = CpuCounters.parse('cpu 50 0 0 25 25 0 0 0 50 0');

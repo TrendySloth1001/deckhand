@@ -1,8 +1,10 @@
 import 'package:go_router/go_router.dart';
 
+import '../../core/router.dart';
 import '../../ui/ui.dart';
 import 'data/git_sources.dart';
 import 'screens/environment_screen.dart';
+import 'screens/import_screen.dart';
 import 'screens/new_resource_screen.dart';
 import 'screens/project_screen.dart';
 import 'screens/projects_screen.dart';
@@ -10,6 +12,7 @@ import 'screens/source_screen.dart';
 import 'screens/sources_screen.dart';
 
 final projectRoutes = <RouteBase>[
+  GoRoute(path: Routes.import, builder: (_, _) => const ImportScreen()),
   GoRoute(path: '/projects', builder: (_, _) => const ProjectsScreen()),
   GoRoute(path: '/projects/:uuid', builder: (_, s) => ProjectScreen(s.pathParameters['uuid']!)),
   GoRoute(

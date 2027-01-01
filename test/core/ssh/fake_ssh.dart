@@ -113,7 +113,7 @@ class FakeShell implements SshShell {
 }
 
 /// What a small server prints for `serverUsageCommand`.
-String usageOutput({int busy = 400, int idle = 600, bool twice = false}) =>
+String usageOutput({int busy = 400, int idle = 600, bool twice = false, int received = 1000, double up = 93784.25}) =>
     '''
 ${twice ? '@cpu0\ncpu  0 0 0 0 0 0 0 0 0 0\n' : ''}@cpu
 cpu  $busy 0 0 $idle 0 0 0 0 0 0
@@ -126,7 +126,13 @@ Filesystem     1024-blocks     Used Available Capacity Mounted on
 @load
 0.52 0.40 0.30 1/234 5678
 @uptime
-93784.25 180000.11
+$up 180000.11
+@net
+eth0\t00000000\t010200C0\t0003\t0\t0\t0\t00000000\t0\t0\t0
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 999999 1 0 0 0 0 0 0 999999 1 0 0 0 0 0 0
+  eth0: $received 1 0 0 0 0 0 0 ${received * 2} 1 0 0 0 0 0 0
 ''';
 
 const containerUsageOutput =

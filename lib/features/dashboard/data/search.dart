@@ -131,6 +131,12 @@ final searchIndexProvider = Provider.autoDispose<SearchIndex>((ref) {
 });
 
 final appPages = <SearchHit>[
+  const SearchHit(
+    title: 'Deploy from GitHub',
+    route: Routes.import,
+    icon: LucideIcons.folderGit2,
+    more: 'import repository git new application',
+  ),
   const SearchHit(title: 'Projects', route: Routes.projects, icon: LucideIcons.layers),
   const SearchHit(title: 'Servers', route: Routes.servers, icon: LucideIcons.server),
   const SearchHit(title: 'Activity', route: Routes.activity, icon: LucideIcons.rocket, more: 'deployments history'),

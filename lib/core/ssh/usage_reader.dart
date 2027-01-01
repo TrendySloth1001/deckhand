@@ -24,25 +24,35 @@ class UsageMemory {
 
   UsageHistory history = const UsageHistory();
   CpuCounters? _cpu;
+  NetCounters? _net;
   DateTime? containersAt;
 
   bool hasFreshCounters(DateTime now) =>
       _cpu != null && history.latest != null && now.difference(history.latest!.at) < _fresh;
 
   void addServer(String out, DateTime now) {
-    final r = parseServerUsage(out, at: now, before: hasFreshCounters(now) ? _cpu : null);
+    final fresh = hasFreshCounters(now);
+    final r = parseServerUsage(out, at: now, before: fresh ? _cpu : null, netBefore: fresh ? _net : null);
     _cpu = r.cpu;
+    _net = r.net;
     final samples = [
       for (final s in history.samples)
         if (now.difference(s.at) < keep) s,
       r.usage,
     ];
-    history = UsageHistory(samples: List.unmodifiable(samples), containers: history.containers);
+    history = UsageHistory(samples: List.unmodifiable(samples), containerSamples: history.containerSamples);
   }
 
   void addContainers(String out, DateTime now) {
     containersAt = now;
-    history = UsageHistory(samples: history.samples, containers: List.unmodifiable(parseContainerUsage(out)));
+    history = UsageHistory(
+      samples: history.samples,
+      containerSamples: List.unmodifiable([
+        for (final s in history.containerSamples)
+          if (now.difference(s.at) < keep) s,
+        (at: now, containers: List<ContainerUsage>.unmodifiable(parseContainerUsage(out))),
+      ]),
+    );
   }
 }
 
@@ -52,7 +62,7 @@ class UsageReader {
     required this.open,
     required this.memory,
     this.every = const Duration(seconds: 5),
-    this.containersEvery = const Duration(seconds: 30),
+    this.containersEvery = const Duration(seconds: 15),
     this.now = DateTime.now,
   });
 

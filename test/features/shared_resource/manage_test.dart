@@ -103,10 +103,10 @@ void main() {
             usageProvider.overrideWith(
               (_, _) => Stream.value(
                 UsageHistory(
-                  containers: [
+                  containerSamples: [for (final m in [0, 1]) (at: DateTime(2027, 1, 1, 0, m), containers: [
                     ContainerUsage(name: postgres, cpuPercent: 12, memUsed: 50 << 20, memLimit: 100 << 20),
                     const ContainerUsage(name: 'someone-else'),
-                  ],
+                  ])],
                 ),
               ),
             ),

@@ -16,6 +16,7 @@ class NewResourceForm {
     String? branch,
     String? service,
     List<PrivateKeyItem> keys = const [],
+    bool withDomain = false,
   }) {
     const common = [_name, descriptionField];
     return switch (type) {
@@ -25,6 +26,7 @@ class NewResourceForm {
           _repository(type),
           const FieldSpec('git_branch', 'Branch', required: true, validate: _noSpaces),
           ..._build,
+          if (withDomain) _domain,
           ...common,
           _deployNow,
         ],
@@ -130,10 +132,12 @@ class NewResourceForm {
   /// Turns what was typed into what the API wants.
   Map<String, Object?> body(Map<String, Object?> values) {
     final pack = values['build_pack'];
+    final domain = values['domains'];
     final static = pack == 'static' || values['is_static'] == true;
     return {
       ...always,
       ...values,
+      if (domain is String) 'domains': fullAddresses(domain).join(','),
       // Nginx serves a static site on port 80.
       if (static) 'ports_exposes': '80',
       // The website turns this off too: most images have no health check.
@@ -142,6 +146,30 @@ class NewResourceForm {
         if (values[key] case final String text) key: base64Encode(utf8.encode(text)),
     };
   }
+}
+
+/// `shop.example.com` as `https://shop.example.com`, and several apart by commas or spaces.
+List<String> fullAddresses(String text) => [
+  for (final d in text.split(RegExp(r'[,\s]+')))
+    if (d.isNotEmpty) d.contains('://') ? d : 'https://$d',
+];
+
+const _domain = FieldSpec(
+  'domains',
+  'Domain',
+  hint: 'shop.example.com',
+  help: 'Leave it empty and Coolify makes one. Point the domain to your server yourself.',
+  validate: _checkDomains,
+  visibleWhen: _notCompose,
+);
+bool _notCompose(Map<String, Object?> v) => !_isCompose(v);
+String? _checkDomains(Object? v) {
+  if (v is! String) return null;
+  final ok = fullAddresses(v).every((d) {
+    final uri = Uri.tryParse(d);
+    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.contains('.');
+  });
+  return ok ? null : 'Enter a domain such as shop.example.com.';
 }
 
 const _name = FieldSpec('name', 'Name', help: 'Leave it empty to get a generated name.', validate: _checkName);

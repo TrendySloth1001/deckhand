@@ -32,6 +32,7 @@ class OverviewTab extends ConsumerWidget {
       if (server.disabled)
         const Callout('Coolify turned this server off because the plan allows fewer servers.', tone: Tone.warning),
       AppGrid(minWidth: 440, children: [_connection(context, ref), UsageSection(server.uuid)]),
+      BusiestSection(server.uuid),
       AppGrid(
         minWidth: 440,
         children: [

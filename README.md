@@ -13,9 +13,10 @@ Deckhand is an unofficial project. It is not made by, or affiliated with, Coolif
 ## What it does
 
 - **Home:** what needs attention, running deployments, servers and recent activity
+- **Deploy from GitHub:** pick a repository and branch, set a domain, and follow the deployment
 - **Projects, applications, databases and services:** deploy, start, stop, restart, roll back, edit settings, variables, storage, backups and scheduled tasks
 - **Deployments and logs,** live
-- **Servers:** proxy, cleanup, security, destinations, and live processor, memory and disk use
+- **Servers:** proxy, cleanup, security, destinations, and live graphs of processor, memory, disk and network use
 - **Terminal** on a server or inside a container
 - **Keys, notifications, storages, sources, tags and team**
 - **Ten colours** in light, dark and black, or your own colour

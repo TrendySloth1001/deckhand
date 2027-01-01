@@ -25,6 +25,9 @@ abstract final class Routes {
   static const addConnection = '/more/add-connection';
   static const search = '/search', audit = '/audit', terminal = '/terminal', vulnerabilities = '/vulnerabilities';
 
+  /// From a GitHub repository to a deployment.
+  static const import = '/import';
+
   static String project(String uuid) => '/projects/$uuid';
   static String environment(String projectUuid, String envNameOrUuid) => '/projects/$projectUuid/env/${Uri.encodeComponent(envNameOrUuid)}';
   static String newResource(String projectUuid, String envNameOrUuid) => '${environment(projectUuid, envNameOrUuid)}/new';

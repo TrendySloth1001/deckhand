@@ -24,6 +24,7 @@ final pages = <String>[
   Routes.home,
   Routes.search,
   Routes.projects,
+  Routes.import,
   Routes.project('projectshop0000000000000'),
   Routes.project('projectempty000000000000'),
   Routes.environment('projectshop0000000000000', 'production'),

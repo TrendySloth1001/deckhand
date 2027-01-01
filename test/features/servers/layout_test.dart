@@ -82,6 +82,8 @@ void main() {
             diskUsed: 76 << 30,
             diskTotal: 100 << 30,
             load1: 0.5,
+            netIn: 2048,
+            netOut: 1024.0 * i,
             uptime: const Duration(days: 3),
           ),
       ],

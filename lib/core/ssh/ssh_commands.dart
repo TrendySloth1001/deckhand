@@ -60,6 +60,10 @@ String serverUsageCommand({required bool twice}) => _inSh(
     'cat /proc/loadavg',
     'echo @uptime',
     'cat /proc/uptime',
+    // The way to the internet, then the counters of every interface.
+    'echo @net',
+    r"grep -m 1 -E '^[^[:space:]]+[[:space:]]+00000000[[:space:]]' /proc/net/route || echo",
+    'cat /proc/net/dev',
   ].join('; '),
 );
 

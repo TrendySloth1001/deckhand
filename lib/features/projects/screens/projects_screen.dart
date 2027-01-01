@@ -102,7 +102,23 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
           icon: LucideIcons.layers,
           title: 'No projects yet',
           text: 'Create a project to organize your environments and resources.',
-          action: AppButton('New project', icon: LucideIcons.plus, kind: ButtonKind.primary, onPressed: _create),
+          action: Wrap(
+            spacing: Gap.s,
+            runSpacing: Gap.s,
+            alignment: WrapAlignment.center,
+            children: [
+              AppButton(
+                'Deploy from GitHub',
+                icon: LucideIcons.folderGit2,
+                kind: ButtonKind.primary,
+                onPressed: () {
+                  context.push(Routes.import);
+                  return null;
+                },
+              ),
+              AppButton('New project', icon: LucideIcons.plus, onPressed: _create),
+            ],
+          ),
         ),
         data: (projects) {
           final shown = _entries(projects);
@@ -111,15 +127,27 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
             children: [
               SearchField(hint: 'Search projects', onChanged: (v) => setState(() => _query = v)),
               const SizedBox(height: Gap.xs),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: PickButton<_Sort>(
-                  title: 'Sort',
-                  icon: LucideIcons.arrowUpDown,
-                  options: [for (final s in _Sort.values) Option(s, s.label)],
-                  value: _sort,
-                  onChanged: (v) => setState(() => _sort = v),
-                ),
+              Wrap(
+                spacing: Gap.s,
+                runSpacing: Gap.s,
+                children: [
+                  AppButton(
+                    'Deploy from GitHub',
+                    icon: LucideIcons.folderGit2,
+                    kind: ButtonKind.primary,
+                    onPressed: () {
+                      context.push(Routes.import);
+                      return null;
+                    },
+                  ),
+                  PickButton<_Sort>(
+                    title: 'Sort',
+                    icon: LucideIcons.arrowUpDown,
+                    options: [for (final s in _Sort.values) Option(s, s.label)],
+                    value: _sort,
+                    onChanged: (v) => setState(() => _sort = v),
+                  ),
+                ],
               ),
               const SizedBox(height: Gap.s),
               if (shown.isEmpty)

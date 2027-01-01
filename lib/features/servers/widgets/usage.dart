@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/api/json.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../core/ssh/ssh.dart';
 import '../../../ui/ui.dart';
+import '../data/servers_repository.dart';
+import '../screens/tabs/resources_tab.dart' show resourceLink;
 
 double? _share(int? used, int? total) => used == null || total == null || total == 0 ? null : used * 100 / total;
 
@@ -94,12 +97,7 @@ class _Live extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 14),
-          AppGrid(
-            children: [
-              _chart(context, 'CPU', [for (final s in history.samples) s.cpuPercent]),
-              _chart(context, 'Memory', [for (final s in history.samples) _share(s.memUsed, s.memTotal)]),
-            ],
-          ),
+          _Graphs(history.samples),
           const SizedBox(height: 8),
           Text(
             [
@@ -112,13 +110,120 @@ class _Live extends ConsumerWidget {
       );
     },
   );
+}
 
-  Widget _chart(BuildContext context, String label, List<double?> values) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label, style: context.t.caption),
-      const SizedBox(height: 6),
-      UsageChart(values: values, label: label),
-    ],
-  );
+class _Graphs extends StatefulWidget {
+  const _Graphs(this.samples);
+  final List<ServerUsage> samples;
+  @override
+  State<_Graphs> createState() => _GraphsState();
+}
+
+class _GraphsState extends State<_Graphs> {
+  /// In minutes. What is older than half an hour isn't kept.
+  int _last = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final until = widget.samples.last.at;
+    final shown = [
+      for (final s in widget.samples)
+        if (until.difference(s.at).inSeconds <= _last * 60) s,
+    ];
+    final times = [for (final s in shown) s.at];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSegmented<int>(
+          options: const [Option(5, '5 min'), Option(15, '15 min'), Option(30, '30 min')],
+          value: _last,
+          onChanged: (v) => setState(() => _last = v),
+        ),
+        const SizedBox(height: 14),
+        AppGrid(
+          children: [
+            ChartBlock(
+              'CPU',
+              UsageChart(
+                label: 'CPU',
+                times: times,
+                lines: [
+                  ChartLine('CPU', [for (final s in shown) s.cpuPercent]),
+                ],
+              ),
+            ),
+            ChartBlock(
+              'Memory',
+              UsageChart(
+                label: 'Memory',
+                times: times,
+                lines: [
+                  ChartLine('Memory', [for (final s in shown) _share(s.memUsed, s.memTotal)]),
+                ],
+              ),
+            ),
+            if (shown.any((s) => s.netIn != null))
+              ChartBlock(
+                'Network',
+                UsageChart(
+                  label: 'Network',
+                  times: times,
+                  unit: ChartUnit.speed,
+                  lines: [
+                    ChartLine('In', [for (final s in shown) s.netIn]),
+                    ChartLine('Out', [for (final s in shown) s.netOut], tone: Tone.warning),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text('Touch a graph to read it. They cover the time this page was open.', style: context.t.caption),
+      ],
+    );
+  }
+}
+
+/// The containers that use most on a server, under the names of the resources they belong to.
+class BusiestSection extends ConsumerWidget {
+  const BusiestSection(this.uuid, {super.key});
+  final String uuid;
+  static const _most = 8;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(sshReadyProvider(uuid)).value != true) return const SizedBox.shrink();
+    final history = ref.watch(usageProvider(uuid)).value;
+    if (history == null || history.containers.isEmpty) return const SizedBox.shrink();
+    final resources = ref.watch(serverResourcesProvider(uuid)).value ?? const <Json>[];
+    final found = [...history.containers]..sort((a, b) => (b.memUsed ?? 0).compareTo(a.memUsed ?? 0));
+    return AppSection(
+      title: 'Using most memory',
+      subtitle:
+          '${count(found.length, 'container')} running, ${bytes(found.fold<int>(0, (n, c) => n + (c.memUsed ?? 0)))} together',
+      padded: false,
+      child: AppRows(
+        children: [
+          for (final c in found.take(_most))
+            () {
+              // Coolify puts the uuid in the name of every container it starts.
+              final owner = resources
+                  .where(
+                    (r) => switch (r.str('uuid')) {
+                      final String id when id.isNotEmpty => c.name.contains(id),
+                      _ => false,
+                    },
+                  )
+                  .firstOrNull;
+              return AppRow(
+                title: owner?.str('name') ?? c.name,
+                subtitle: Text('CPU ${percent(c.cpuPercent)}'),
+                trailing: Text(bytes(c.memUsed), style: context.t.dim),
+                onTap: owner == null ? null : () => context.push(resourceLink(owner).$1),
+              );
+            }(),
+        ],
+      ),
+    );
+  }
 }

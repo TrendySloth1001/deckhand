@@ -42,7 +42,7 @@ void main() {
           AppButton('Validate and install', icon: LucideIcons.check, onPressed: () => null),
           const UsageBar(label: 'Memory', percent: 50, text: '1.9 GB of 3.8 GB'),
           AppSegmented<int>(options: const [Option(1, 'Production'), Option(2, 'Preview'), Option(3, 'Both')], value: 1, onChanged: (_) {}),
-          const UsageChart(values: [1, 2], label: 'CPU'),
+          UsageChart(label: 'CPU', times: [DateTime(2027), DateTime(2027, 1, 1, 0, 1)], lines: const [ChartLine('CPU', [1, 2])]),
         ]),
         size: _small,
         textScale: 2,

@@ -18,3 +18,4 @@ export 'section.dart';
 export 'sheets.dart';
 export 'status.dart';
 export 'usage.dart';
+export 'usage_chart.dart';
