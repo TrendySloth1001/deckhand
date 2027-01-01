@@ -91,6 +91,9 @@ class _SetupState extends ConsumerState<_Setup> {
   }
 
   Future<void> _connect([String? password]) => _try(() async {
+    if (widget.target.host.isEmpty && password == null) {
+      throw const SshException(SshErrorKind.unreachable, "Enter the server's own IP address first. Tap Edit next to Address.");
+    }
     if (widget.setup == null && password == null) await _save(const {});
     final setup = await ref.read(sshSetupProvider(_uuid).future);
     if (setup?.hostKey == null) {
@@ -229,8 +232,8 @@ class _SetupState extends ConsumerState<_Setup> {
         ),
         if (setup == null && widget.server.onlyInsideCoolify)
           Callout(
-            'Coolify reaches this server as ${widget.server.ip}, which only works from inside Coolify. '
-            "The address above is that of your Coolify. If that goes through Cloudflare, enter the server's own IP address.",
+            "Enter the server's own IP address above. Coolify reaches this server as ${widget.server.ip}, which only works "
+            "from inside Coolify, and Coolify's web address often goes through Cloudflare, which doesn't carry SSH.",
           ),
         PhoneKeySection(user: t.user),
         const OldKeysSection(),

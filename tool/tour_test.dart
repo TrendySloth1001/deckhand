@@ -8,9 +8,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:deckhand/core/auth/app_lock.dart';
+import 'package:deckhand/core/auth/session.dart';
 import 'package:deckhand/core/device/logos.dart';
 import 'package:deckhand/core/device/site_view.dart';
 import 'package:deckhand/core/router.dart';
+import 'package:deckhand/core/storage/prefs.dart';
+import 'package:deckhand/core/storage/secure_store.dart';
 import 'package:deckhand/core/theme/app_colors.dart';
 import 'package:deckhand/core/theme/theme_controller.dart';
 import 'package:flutter/material.dart' show ColoredBox;
@@ -146,20 +150,36 @@ void main() {
       final app = await openApp(tester, mock, Routes.home, size: v.size, textScale: v.text, brightness: v.b);
       app.read(themeProvider.notifier).set(v.theme);
       final out = Directory('build/tour/$name')..createSync(recursive: true);
+      Future<void> draw(String file) => tester.runAsync(() async {
+        final view = tester.binding.renderViews.first;
+        // ignore: invalid_use_of_protected_member
+        final image = await (view.layer! as OffsetLayer).toImage(Offset.zero & v.size);
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        File('${out.path}/$file.png').writeAsBytesSync(png!.buffer.asUint8List());
+      });
       for (final (i, page) in pages.indexed) {
         app.read(routerProvider).go(page);
         await settle(tester, rounds: 14);
-        final view = tester.binding.renderViews.first;
-        await tester.runAsync(() async {
-          // ignore: invalid_use_of_protected_member
-          final image = await (view.layer! as OffsetLayer).toImage(Offset.zero & v.size);
-          final png = await image.toByteData(format: ui.ImageByteFormat.png);
-          final file = page.replaceAll(RegExp('[^a-zA-Z0-9]+'), '-').replaceAll(RegExp(r'0{3,}'), '');
-          File('${out.path}/${i.toString().padLeft(2, '0')}$file.png').writeAsBytesSync(png!.buffer.asUint8List());
-        });
+        await draw('${i.toString().padLeft(2, '0')}${page.replaceAll(RegExp('[^a-zA-Z0-9]+'), '-').replaceAll(RegExp(r'0{3,}'), '')}');
         final problem = tester.takeException();
         if (problem != null) fail('$name $page: $problem');
       }
+      app.updateOverrides([
+        prefsProvider.overrideWithValue(app.read(prefsProvider)),
+        secureStoreProvider.overrideWithValue(app.read(secureStoreProvider)),
+        deviceAuthProvider.overrideWithValue(const _Stranger()),
+      ]);
+      app.read(appLockProvider.notifier).lock();
+      await settle(tester, rounds: 14);
+      await draw('lock');
+      await tester.runAsync(() => app.read(sessionProvider.notifier).signOut('test'));
+      await settle(tester, rounds: 14);
+      await draw('sign-in');
+      await tester.ensureVisible(find.text('How to get a token'));
+      await tester.tap(find.text('How to get a token'));
+      await settle(tester, rounds: 14);
+      await draw('token-help');
+      expect(tester.takeException(), isNull);
     });
   }
 }
@@ -179,3 +199,12 @@ Logo _logo(String color, String shape) => Logo(
   utf8.encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M0 0h64v64H0z" fill="$color"/>$shape</svg>'),
   fills: true,
 );
+
+/// Keeps the lock page on the screen.
+class _Stranger implements DeviceAuth {
+  const _Stranger();
+  @override
+  Future<bool> available() async => true;
+  @override
+  Future<bool> confirm(String reason) async => false;
+}

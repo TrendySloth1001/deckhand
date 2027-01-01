@@ -4,32 +4,64 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S = 2048
-TOP, BOTTOM = (122, 42, 245), (84, 16, 190)
+TOP, BOTTOM = (143, 69, 255), (67, 9, 173)
 
 
 def gradient():
-    line = Image.new('RGB', (1, S))
-    for y in range(S):
-        t = y / (S - 1)
-        line.putpixel((0, y), tuple(round(a + (b - a) * t) for a, b in zip(TOP, BOTTOM)))
-    return line.resize((S, S))
+    """From the top left to the bottom right."""
+    small = Image.new('RGB', (256, 256))
+    small.putdata([
+        tuple(round(a + (b - a) * (x + y) / 510) for a, b in zip(TOP, BOTTOM))
+        for y in range(256) for x in range(256)
+    ])
+    return small.resize((S, S), Image.BICUBIC)
+
+
+def curve(*points, steps=24):
+    """A Bezier curve through two, three or four points."""
+    out = []
+    for n in range(steps + 1):
+        t, p = n / steps, list(points)
+        while len(p) > 1:
+            p = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(p, p[1:])]
+        out.append(p[0])
+    return out
+
+
+# In a square of 108, like Android's icons. assets/logo.svg holds the same shapes.
+BOXES = (((31, 41.5), (255, 255, 255, 178)), ((50.5, 41.5), (255, 255, 255, 178)), ((40.75, 27), (61, 220, 132, 255)))
+HULL = (
+    curve((25.1, 57.6), (25.6, 56.5), (27.5, 56.5)) + curve((68.2, 56.5), (70.4, 56.5), (71.7, 54.6))
+    + curve((74.2, 50.7), (75.5, 48.8), (77.7, 48.8)) + curve((82.4, 48.8), (85.2, 48.8), (84.7, 52.1))
+    + curve((78.6, 68.9), (76.6, 74.2), (71.1, 74.2)) + curve((36.4, 74.2), (30.6, 74.2), (28.8, 68.7))
+)
+WAVE = [p for n in range(6) for p in curve(
+    (28 + n * 8.667, 81.5 - 2.6 * (n % 2)), (32.3 + n * 8.667, 81.5 - 2.6 * (n % 2)),
+    (32.4 + n * 8.667, 78.9 + 2.6 * (n % 2)), (36.667 + n * 8.667, 78.9 + 2.6 * (n % 2)))]
 
 
 def mark(scale=1.0):
-    """Three decks with a status light on each, the top one lit."""
+    """A ship with containers on deck. The green one runs."""
     m = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(m)
-    w, h, gap = 1130 * scale, 282 * scale, 74 * scale
-    x0, y0 = (S - w) / 2, (S - (3 * h + 2 * gap)) / 2
-    for i, alpha in enumerate((255, 205, 155)):
-        y = y0 + i * (h + gap)
-        layer = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-        ld = ImageDraw.Draw(layer)
-        ld.rounded_rectangle((x0, y, x0 + w, y + h), 84 * scale, fill=(255, 255, 255, alpha))
-        r, cx, cy = 50 * scale, x0 + w - 160 * scale, y + h / 2
-        ld.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(38, 190, 98, 255) if i == 0 else (84, 16, 190, 255))
-        ld.rounded_rectangle((x0 + 120 * scale, cy - 24 * scale, x0 + (520 - i * 90) * scale, cy + 24 * scale), 24 * scale, fill=(84, 16, 190, 255))
-        m.alpha_composite(layer)
+    k = S / 77 * scale
+    at = lambda p: (S / 2 + (p[0] - 54) * k, S / 2 + (p[1] - 54) * k)
+
+    def layer(draw):
+        new = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+        draw(ImageDraw.Draw(new))
+        m.alpha_composite(new)
+
+    for (x, y), color in BOXES:
+        layer(lambda d: d.rounded_rectangle((*at((x, y)), *at((x + 17, y + 12))), 2.8 * k, fill=color))
+    layer(lambda d: d.polygon([at(p) for p in HULL], fill=(255, 255, 255, 255)))
+
+    def wave(d):
+        r = 1.7 * k
+        for a, b in zip(WAVE, WAVE[1:]):
+            for n in range(8):
+                x, y = at((a[0] + (b[0] - a[0]) * n / 8, a[1] + (b[1] - a[1]) * n / 8))
+                d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 140))
+    layer(wave)
     return m
 
 

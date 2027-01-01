@@ -48,7 +48,9 @@ void main() {
     test('gives an address that a phone can use', () {
       expect(server({'ip': '192.0.2.1', 'port': '2222', 'user': 'deploy'}).suggestion('c.example.com').port, 2222);
       for (final inside in ['host.docker.internal', 'localhost', '127.0.0.1']) {
-        expect(server({'ip': inside}).suggestion('c.example.com').host, 'c.example.com');
+        // A name mostly leads to a proxy, which carries no SSH.
+        expect(server({'ip': inside}).suggestion('c.example.com').host, '');
+        expect(server({'ip': inside}).suggestion('192.0.2.7').host, '192.0.2.7');
       }
     });
 

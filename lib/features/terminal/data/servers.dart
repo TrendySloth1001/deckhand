@@ -1,3 +1,5 @@
+import 'dart:io' show InternetAddress;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
@@ -35,8 +37,14 @@ class TerminalServer {
   bool get onlyInsideCoolify =>
       ip == 'host.docker.internal' || ip == 'localhost' || ip == '::1' || ip.startsWith('127.');
 
-  SshTarget suggestion(String coolifyHost) =>
-      SshTarget(serverUuid: uuid, host: onlyInsideCoolify ? coolifyHost : ip, port: port, user: user);
+  /// A Coolify's own name mostly leads to Cloudflare or another proxy, which carries web pages but not SSH.
+  /// So the host stays empty then, and only an IP address is taken over.
+  SshTarget suggestion(String coolifyHost) => SshTarget(
+    serverUuid: uuid,
+    host: !onlyInsideCoolify ? ip : (InternetAddress.tryParse(coolifyHost) == null ? '' : coolifyHost),
+    port: port,
+    user: user,
+  );
 
   /// Whether Coolify trusts the same key. Null when Coolify has none on record.
   bool? knows(HostKey key) {

@@ -106,13 +106,39 @@ class _UnlockState extends ConsumerState<_Unlock> {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-        child: EmptyState(
-          icon: LucideIcons.lock,
-          title: 'Deckhand is locked',
+        child: _Locked(
           text: _available == false
               ? 'This phone has no screen lock. Set up a PIN, fingerprint or face unlock in its settings, then try again. Deckhand can control your servers, so it always needs one.'
               : 'Unlock with your fingerprint, face or phone PIN.',
-          action: AppButton(_available == false ? 'Try again' : 'Unlock', kind: ButtonKind.primary, onPressed: _try),
+          action: AppButton(_available == false ? 'Try again' : 'Unlock', icon: LucideIcons.fingerprint, kind: ButtonKind.primary, expand: true, onPressed: _try),
+        ),
+      );
+}
+
+class _Locked extends StatelessWidget {
+  const _Locked({required this.text, required this.action});
+  final String text;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const BrandMark(size: 72),
+                const SizedBox(height: 24),
+                Text('Deckhand is locked', textAlign: TextAlign.center, style: context.t.page.copyWith(fontSize: 22)),
+                const SizedBox(height: 8),
+                Text(text, textAlign: TextAlign.center, style: context.t.dim.copyWith(height: 1.45)),
+                const SizedBox(height: 28),
+                action,
+              ],
+            ),
+          ),
         ),
       );
 }

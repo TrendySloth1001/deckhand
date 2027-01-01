@@ -15,10 +15,9 @@ import '../../support/app.dart';
 import 'support.dart';
 
 void main() {
-  Future<void> fill(WidgetTester tester, Phone phone, String token, {String? name}) async {
+  Future<void> fill(WidgetTester tester, Phone phone, String token) async {
     await type(tester, 'Address', phone.mock.url);
     await type(tester, 'API token', token);
-    if (name != null) await type(tester, 'Name (optional)', name);
     await tap(tester, button('Connect'), rounds: 16);
   }
 
@@ -26,10 +25,10 @@ void main() {
     await signOutOfAll(tester, phone);
     expect(find.byType(SignInScreen), findsOneWidget);
     final calls = catchCalls(tester, 'flutter/platform');
-    await fill(tester, phone, ' ${MockCoolify.rootToken}\n', name: 'Production');
+    await fill(tester, phone, ' ${MockCoolify.rootToken}\n');
     expect(find.byType(SignInScreen), findsNothing);
     final c = phone.session.active!;
-    expect((c.name, c.baseUrl, c.token), ('Production', phone.mock.url, MockCoolify.rootToken));
+    expect((c.baseUrl, c.token), (phone.mock.url, MockCoolify.rootToken));
     expect((c.teamName, c.version), ('Example Team', '4.1.2'));
     expect(phone.stored, contains(MockCoolify.rootToken));
     expect(phone.owner.asked, ['Unlock Deckhand']);
@@ -122,9 +121,11 @@ void main() {
   phoneTest('opens the token page of the typed address', (tester, phone) async {
     await signOutOfAll(tester, phone);
     final calls = catchCalls(tester, 'plugins.flutter.io/url_launcher', answer: true);
+    await tap(tester, button('How to get a token'));
     await tap(tester, button('Open API tokens'));
     expect(calls, isEmpty);
     await type(tester, 'Address', 'https://coolify.example.com/login');
+    await tap(tester, button('How to get a token'));
     await tap(tester, button('Open API tokens'));
     final launch = calls.firstWhere((c) => c.method == 'launch');
     expect((launch.arguments as Map)['url'], 'https://coolify.example.com/security/api-tokens');
@@ -142,9 +143,9 @@ void main() {
       (tester, phone) async {
         expect(find.text('Add a Coolify'), findsOneWidget);
         await signOutOfAll(tester, phone);
-        expect(find.text('Deckhand'), findsOneWidget);
+        expect(find.text('Welcome to Deckhand'), findsOneWidget);
         for (var i = 0; i < 6; i++) {
-          await tester.drag(find.byType(ListView).first, const Offset(0, -400), warnIfMissed: false);
+          await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -400), warnIfMissed: false);
           await tester.pump(const Duration(milliseconds: 100));
         }
         expect(tester.takeException(), isNull);

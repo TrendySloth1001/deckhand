@@ -33,7 +33,7 @@ class OldKeysSection extends ConsumerWidget {
             style: context.t.dim,
           ),
           const SizedBox(height: Gap.s),
-          AppButton('How to remove it', onPressed: () => _show(context, ref)),
+          AppButton('How to remove it', icon: LucideIcons.keyRound, onPressed: () => _show(context, ref)),
         ],
       ),
     );

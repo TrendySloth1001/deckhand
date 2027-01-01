@@ -26,3 +26,4 @@ export 'facts.dart';
 export 'tech.dart';
 export 'usage.dart';
 export 'usage_chart.dart';
+export 'brand_mark.dart';
