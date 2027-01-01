@@ -142,7 +142,7 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
 
     return AppPage(
       title: section == null ? app.name : _titles[tab] ?? section.$2,
-      leading: section == null ? AppLogo(app.name, sites: app.allDomains, size: 36) : null,
+      leading: section == null ? LogoById(app.uuid, app.name, size: 36) : null,
       subtitle: section == null ? _Subtitle(app, place) : Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       actions: [
         if (section == null) ...[

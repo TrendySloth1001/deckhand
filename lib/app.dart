@@ -19,6 +19,7 @@ class _DeckhandAppState extends ConsumerState<DeckhandApp> {
     super.initState();
     LicenseRegistry.addLicense(() async* {
       yield LicenseEntryWithLineBreaks(['Geist fonts'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+      yield LicenseEntryWithLineBreaks(['Devicon logos'], await rootBundle.loadString('assets/tech/LICENSE'));
     });
   }
 

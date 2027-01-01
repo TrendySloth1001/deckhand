@@ -14,11 +14,39 @@ final resourcesJsonProvider = FutureProvider.autoDispose<List<Json>>((ref) {
 });
 
 final resourceItemsProvider = FutureProvider.autoDispose<List<ResourceItem>>(
-  (ref) async => [
+  (ref) async => withRelatives([
     for (final j in await ref.watch(resourcesJsonProvider.future))
       ResourceItem.fromJson(j, j.str('type') ?? 'application'),
-  ],
+  ]),
 );
+
+/// Tells each app the addresses of the apps it belongs with, so that an API can have the logo of its website.
+/// Apps belong together when they come from one repository, or are in one environment and share the first word
+/// of their name, like `shop-api` and `shop-web`.
+List<ResourceItem> withRelatives(List<ResourceItem> all) {
+  String first(ResourceItem r) => r.name.toLowerCase().split(RegExp('[^a-z0-9]')).first;
+  final apps = [
+    for (final r in all)
+      if (r.kind == ResourceKind.application) r,
+  ];
+  return [
+    for (final r in all)
+      if (r.kind != ResourceKind.application)
+        r
+      else
+        r._with([
+          for (final o in apps)
+            if (o.uuid != r.uuid &&
+                o.domain != null &&
+                ((r.repository != null && r.repository == o.repository) ||
+                    (r.environmentId != null &&
+                        r.environmentId == o.environmentId &&
+                        first(r).length > 2 &&
+                        first(r) == first(o))))
+              o.domain!,
+        ]),
+  ];
+}
 
 /// By uuid, read once. For finding an app's logo where its status isn't needed.
 final resourcesOnceProvider = FutureProvider<Map<String, ResourceItem>>((ref) async {
@@ -56,6 +84,9 @@ class ResourceItem {
     this.description,
     this.domain,
     this.brand,
+    this.repository,
+    this.build,
+    this.relatives = const [],
     this.server,
   });
 
@@ -83,11 +114,25 @@ class ResourceItem {
       status: ResourceStatus.parse(j.str('status')),
       environmentId: j.integer('environment_id'),
       description: j.str('description'),
-      domain: (j.str('fqdn') ?? j.objects('applications').map((a) => a.str('fqdn')).nonNulls.firstOrNull)
-          ?.split(',')
-          .first
-          .trim()
-          .replaceFirst(RegExp('^https?://'), ''),
+      repository: kind != ResourceKind.application || j.str('build_pack') == 'dockerimage'
+          ? null
+          : j
+                .str('git_repository')
+                ?.replaceFirst(RegExp(r'^(https?://[^/]+/|git@[^:]+:|ssh://[^/]+/)'), '')
+                .replaceFirst(RegExp(r'\.git$'), ''),
+      build: switch (j.str('build_pack')) {
+        'dockerfile' || 'dockercompose' || 'dockerimage' => 'docker',
+        'static' => 'nginx',
+        _ => null,
+      },
+      domain:
+          (j.str('fqdn') ??
+                  _composeDomain(j.str('docker_compose_domains')) ??
+                  j.objects('applications').map((a) => a.str('fqdn')).nonNulls.firstOrNull)
+              ?.split(',')
+              .first
+              .trim()
+              .replaceFirst(RegExp('^https?://'), ''),
       server: j.object('destination')?.object('server')?.str('name'),
     );
   }
@@ -106,6 +151,31 @@ class ResourceItem {
   /// The product it runs, as Coolify names its logo: `postgresql`, `plausible`.
   final String? brand;
 
+  /// Null for an image, which Coolify gives a repository that isn't its own.
+  final String? repository;
+
+  /// How it is built when that has a logo of its own: `docker` or `nginx`.
+  final String? build;
+
+  /// Addresses of apps that belong with this one.
+  final List<String> relatives;
+
+  ResourceItem _with(List<String> relatives) => ResourceItem(
+    kind: kind,
+    uuid: uuid,
+    name: name,
+    type: type,
+    status: status,
+    environmentId: environmentId,
+    description: description,
+    domain: domain,
+    brand: brand,
+    repository: repository,
+    build: build,
+    relatives: relatives,
+    server: server,
+  );
+
   /// Only known when the token may read secrets.
   final String? server;
 
@@ -117,6 +187,10 @@ class ResourceItem {
         [name, type, status.label, description, domain, server].any((v) => v != null && v.toLowerCase().contains(q));
   }
 }
+
+/// Compose apps keep a domain for each part, as `{"web": {"domain": "https://…"}}` in text.
+String? _composeDomain(String? text) =>
+    text == null ? null : RegExp(r'"domain"\s*:\s*"(https?:[^"]+)"').firstMatch(text)?[1]?.replaceAll(r'\/', '/');
 
 /// How many resources run, for a project or an environment.
 ResourceStatus? runningSummary(Iterable<ResourceItem> resources) {

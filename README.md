@@ -19,7 +19,7 @@ Deckhand is an unofficial project. It is not made by, or affiliated with, Coolif
 - **Deployments and logs,** live, with errors in colour, filters, full screen and pinch to zoom
 - **Servers:** proxy, cleanup, security, destinations, and live graphs of processor, memory, disk and network use
 - **Terminal** on a server, or in the containers of an app in one tap. Full screen, and pinch to zoom
-- **Logos** of your apps, databases and services
+- **Logos** of your apps, or else of what they are made with, and of databases and services
 - **Keys, notifications, storages, sources, tags and team**
 - **Ten colours** in light, dark and black, or your own colour
 
@@ -57,3 +57,5 @@ If the iPhone simulator build fails over processor types, use `tool/run_ios.sh <
 ## Licence
 
 [Apache 2.0](LICENSE). The look follows Coolify, which is also Apache 2.0. The Geist fonts are under the [SIL Open Font License](assets/fonts/OFL.txt).
+
+Technology logos are from [Devicon](https://devicon.dev) (MIT). All logos belong to their owners.

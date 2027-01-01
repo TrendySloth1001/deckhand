@@ -21,14 +21,26 @@ class Logo {
   late final bool isSvg = _kind(bytes) == 'svg';
 }
 
-/// The logo of the website at a host name, or null when it has none. Kept on the phone for a week.
-final logoProvider = FutureProvider.family<Logo?, String>((ref, host) {
-  if (debugLogos case final given?) return given[host] ?? given[host.split('/').last.split('.').first];
+/// What a website says about itself.
+@immutable
+class SiteLook {
+  const SiteLook({this.logo, this.tech});
+  final Logo? logo;
+
+  /// What it is made with, by the name of its picture in assets/tech, such as `nextjs`.
+  final String? tech;
+}
+
+/// The look of the website at a host name, or at the address of a picture. Kept on the phone for a week.
+final siteLookProvider = FutureProvider.family<SiteLook, String>((ref, host) {
+  if (debugLogos case final given?) {
+    return SiteLook(logo: given[host] ?? given[host.split('/').last.split('.').first], tech: debugTech[host]);
+  }
   // Tests and a computer don't go looking on the internet.
-  return hasPhoneChannel ? _queue.run(() => _stored(host)) : null;
+  return hasPhoneChannel ? _queue.run(() => _stored(host)) : const SiteLook();
 });
 
-/// Where a Coolify keeps the logos of the databases and services it knows. Also works as a key for [logoProvider].
+/// Where a Coolify keeps the logos of the databases and services it knows. Also works as a key for [siteLookProvider].
 List<String> brandAddresses(String baseUrl, String brand) => [
   for (final ending in const ['svg', 'png']) '$baseUrl/svgs/${Uri.encodeComponent(brand)}.$ending',
 ];
@@ -59,11 +71,21 @@ String? brandOf(String? image) {
 @visibleForTesting
 Map<String, Logo>? debugLogos;
 
+@visibleForTesting
+Map<String, String> debugTech = {};
+
 /// The host in an address of Coolify, which may leave out the scheme and have a port and a path.
 String? siteHost(String? domain) {
   if (domain == null || domain.isEmpty) return null;
   final u = Uri.tryParse(domain.contains('://') ? domain : 'https://$domain');
   return u == null || u.host.isEmpty ? null : u.host.toLowerCase();
+}
+
+/// False for an app that only has a path of its website, like an API under `/api`. What the rest of the site is made
+/// with says nothing about it.
+bool ownsSite(String? domain) {
+  final u = domain == null ? null : Uri.tryParse(domain.contains('://') ? domain : 'https://$domain');
+  return u != null && (u.path.isEmpty || u.path == '/');
 }
 
 /// Forgets every logo, so that nothing tells which websites were here.
@@ -78,35 +100,51 @@ Future<void> clearLogos() async {
 
 Future<Directory> _folder() async => Directory('${(await getApplicationCacheDirectory()).path}/logos');
 
-Future<Logo?> _stored(String host) async {
+Future<SiteLook> _stored(String host) async {
   File? file;
   try {
-    file = File('${(await _folder()).path}/${sha256.convert(utf8.encode(host))}');
+    file = File('${(await _folder()).path}/2-${sha256.convert(utf8.encode(host))}');
     final about = await file.stat();
     if (about.type == FileSystemEntityType.file) {
-      final saved = await file.readAsBytes();
-      // Nothing was found last time. It is tried again sooner, because the site may have been down.
-      final keep = saved.isEmpty ? const Duration(hours: 12) : const Duration(days: 7);
-      if (DateTime.now().difference(about.modified) < keep) {
-        return saved.isEmpty ? null : Logo(saved.sublist(1), fills: saved.first == 1);
-      }
+      final saved = unpackLook(await file.readAsBytes());
+      // Without a logo it is tried again sooner, because the site may have been down.
+      final keep = saved.logo == null ? const Duration(hours: 12) : const Duration(days: 7);
+      if (DateTime.now().difference(about.modified) < keep) return saved;
     }
   } catch (_) {
     // Read from the website below.
   }
-  final logo = host.contains('://') ? await fetchPicture(Uri.parse(host)) : await fetchLogo(Uri.https(host, '/'));
+  final look = host.contains('://')
+      ? SiteLook(logo: await fetchPicture(Uri.parse(host)))
+      : await fetchLook(Uri.https(host, '/'));
   try {
     await file?.parent.create(recursive: true);
-    await file?.writeAsBytes(logo == null ? const [] : [logo.fills ? 1 : 0, ...logo.bytes]);
+    await file?.writeAsBytes(packLook(look));
   } catch (_) {
     // Asked for again next time.
   }
-  return logo;
+  return look;
 }
 
-/// Reads [page] and then its best icon, all from that one website. Sends nothing but the plain requests:
-/// no token and no cookies.
-Future<Logo?> fetchLogo(Uri page) => _with((client) => _fetch(client, page));
+/// As a file: whether the logo fills its tile, the length of the technology's name, that name, and the logo.
+@visibleForTesting
+List<int> packLook(SiteLook look) {
+  final tech = ascii.encode(look.tech ?? '');
+  return [look.logo?.fills ?? false ? 1 : 0, tech.length, ...tech, ...?look.logo?.bytes];
+}
+
+@visibleForTesting
+SiteLook unpackLook(Uint8List b) {
+  final end = 2 + b[1];
+  return SiteLook(
+    tech: end == 2 ? null : ascii.decode(b.sublist(2, end)),
+    logo: b.length == end ? null : Logo(b.sublist(end), fills: b.first == 1),
+  );
+}
+
+/// Reads [page], what it is made with, and its best icon, all from that one website. Sends nothing but the plain
+/// requests: no token and no cookies.
+Future<SiteLook> fetchLook(Uri page) async => await _with((client) => _fetch(client, page)) ?? const SiteLook();
 
 /// Reads the picture at [at] itself.
 Future<Logo?> fetchPicture(Uri at) => _with((client) async {
@@ -114,7 +152,7 @@ Future<Logo?> fetchPicture(Uri at) => _with((client) async {
   return got != null && _usable(got.$2) ? Logo(got.$2, fills: false) : null;
 });
 
-Future<Logo?> _with(Future<Logo?> Function(HttpClient client) read) async {
+Future<T?> _with<T>(Future<T?> Function(HttpClient client) read) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
   try {
     return await read(client).timeout(const Duration(seconds: 20));
@@ -125,15 +163,51 @@ Future<Logo?> _with(Future<Logo?> Function(HttpClient client) read) async {
   }
 }
 
-Future<Logo?> _fetch(HttpClient client, Uri page) async {
+Future<SiteLook> _fetch(HttpClient client, Uri page) async {
   final icons = <({Uri at, bool fills})>[];
-  if (await _get(client, page, max: 800 * 1024, cut: true) case (final at, final body)?) {
-    icons.addAll(findIcons(utf8.decode(body, allowMalformed: true), at));
+  final said = <String, String>{};
+  String? tech;
+  if (await _get(client, page, max: 800 * 1024, cut: true, said: said) case (final at, final body)?) {
+    final html = utf8.decode(body, allowMalformed: true);
+    icons.addAll(findIcons(html, at));
+    tech = techOf(said, html);
+  } else {
+    tech = techOf(said, '');
   }
+  // An address that answers with data, or not at all, has no icon either.
   icons.add((at: page.resolve('/favicon.ico'), fills: false));
   for (final icon in icons.take(5)) {
     final got = await _get(client, icon.at, max: 400 * 1024);
-    if (got != null && _usable(got.$2)) return Logo(got.$2, fills: icon.fills);
+    if (got != null && _usable(got.$2)) return SiteLook(logo: Logo(got.$2, fills: icon.fills), tech: tech);
+  }
+  return SiteLook(tech: tech);
+}
+
+/// What a website is made with, from the traces that frameworks leave. Null when there are none: it is never guessed.
+@visibleForTesting
+String? techOf(Map<String, String> headers, String html) {
+  final by = (headers['x-powered-by'] ?? '').toLowerCase(), server = (headers['server'] ?? '').toLowerCase();
+  final cookies = headers['set-cookie'] ?? '';
+  final traces = <(String, bool)>[
+    ('nextjs', by.contains('next.js') || headers.keys.any((k) => k.startsWith('x-nextjs')) || html.contains('/_next/')),
+    ('nuxtjs', by.contains('nuxt') || html.contains('/_nuxt/')),
+    ('astro', html.contains('/_astro/')),
+    ('svelte', html.contains('/_app/immutable/')),
+    ('angular', html.contains(' ng-version="')),
+    ('wordpress', html.contains('/wp-content/') || html.contains('/wp-includes/')),
+    ('laravel', cookies.contains('laravel_session')),
+    ('php', by.startsWith('php') || cookies.contains('PHPSESSID')),
+    ('django', cookies.contains('csrftoken=') || html.contains('csrfmiddlewaretoken')),
+    ('fastapi', server.contains('uvicorn')),
+    ('flask', server.contains('werkzeug')),
+    ('python', server.contains('gunicorn')),
+    ('dotnetcore', server.contains('kestrel') || by.contains('asp.net')),
+    // Express, and Helmet, which Express and its relatives use and which sets this pair.
+    ('nodejs', by.contains('express') || cookies.contains('connect.sid')),
+    ('nodejs', headers['x-dns-prefetch-control'] == 'off' && headers.containsKey('x-permitted-cross-domain-policies')),
+  ];
+  for (final (name, found) in traces) {
+    if (found) return name;
   }
   return null;
 }
@@ -172,14 +246,15 @@ bool _sameSite(Uri a, Uri b) {
   return a.scheme == b.scheme && bare(a) == bare(b) && a.port == b.port;
 }
 
-/// The final address and what is there. With [cut], a longer answer is used up to [max]; otherwise it is refused.
-Future<(Uri, Uint8List)?> _get(HttpClient client, Uri start, {required int max, bool cut = false}) async {
+/// The final address and what is there. [said] gets the headers, also of an answer that is an error. With [cut], a longer answer is used up to [max]; otherwise it is refused.
+Future<(Uri, Uint8List)?> _get(HttpClient client, Uri start, {required int max, bool cut = false, Map<String, String>? said}) async {
   var at = start;
   for (var hop = 0; hop < 4; hop++) {
     final request = await client.getUrl(at);
     request.followRedirects = false;
     request.headers.set(HttpHeaders.userAgentHeader, 'Deckhand');
     final answer = await request.close();
+    answer.headers.forEach((name, values) => said?[name] = values.join('\n'));
     if (answer.isRedirect) {
       final to = answer.headers.value(HttpHeaders.locationHeader);
       await answer.drain<void>();

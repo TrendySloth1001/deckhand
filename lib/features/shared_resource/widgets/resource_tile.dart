@@ -48,14 +48,7 @@ class ResourceTile extends ConsumerWidget {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 2,
-            children: [
-              StatusBadge(r.status, small: true),
-              Text(r.type, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ],
-          ),
+          Wrap(spacing: 10, runSpacing: 2, children: [StatusBadge(r.status, small: true), MadeWith(r)]),
           if (about != null) Text(about, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),

@@ -24,11 +24,6 @@ class LogTextSize extends Notifier<double> {
 
 /// For a menu: letters a step smaller or larger, for who doesn't know about pinching.
 List<SheetAction> textSizeActions(LogTextSize size) => [
-  SheetAction(
-    'Larger text',
-    LucideIcons.aArrowUp,
-    () => size.change(1.5),
-    help: 'Or pinch with two fingers.',
-  ),
+  SheetAction('Larger text', LucideIcons.aArrowUp, () => size.change(1.5), help: 'Or pinch with two fingers.'),
   SheetAction('Smaller text', LucideIcons.aArrowDown, () => size.change(-1.5)),
 ];

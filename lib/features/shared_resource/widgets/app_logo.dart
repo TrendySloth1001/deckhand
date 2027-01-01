@@ -9,13 +9,27 @@ import '../data/resource_item.dart';
 import '../resource_ref.dart';
 import 'resource_tile.dart';
 
-/// The logo of the first of [brands] and then [sites] that has one. Otherwise [icon], or the first letter of [name].
+/// The logo of the first of [brands], [sites] and [relatives] that has one. Otherwise that of what it is made with,
+/// then [icon], or the first letter of [name].
 class AppLogo extends ConsumerWidget {
-  const AppLogo(this.name, {super.key, this.brands = const [], this.sites = const [], this.icon, this.size = 32});
+  const AppLogo(
+    this.name, {
+    super.key,
+    this.brands = const [],
+    this.sites = const [],
+    this.relatives = const [],
+    this.builtWith,
+    this.icon,
+    this.size = 32,
+  });
   final String name;
 
   /// Addresses as Coolify has them.
   final List<String?> sites;
+  final List<String> relatives;
+
+  /// A technology to fall back on when the website doesn't say.
+  final String? builtWith;
 
   /// Products such as `redis`, whose logos the person's own Coolify has.
   final List<String> brands;
@@ -32,17 +46,26 @@ class AppLogo extends ConsumerWidget {
           );
     final base = brands.isEmpty ? null : ref.watch(sessionProvider.select((s) => s.value?.active?.baseUrl));
     Logo? logo;
-    for (final key in {
+    String? tech;
+    for (final (key, own) in [
       if (base != null)
-        for (final b in brands) ...brandAddresses(base, b),
-      for (final s in sites.take(6)) ?siteHost(s),
-    }) {
-      final found = ref.watch(logoProvider(key));
-      logo = found.value;
+        for (final b in brands)
+          for (final a in brandAddresses(base, b)) (a, false),
+      for (final s in sites.take(6))
+        if (siteHost(s) case final h?) (h, ownsSite(s)),
+      for (final h in {for (final s in relatives.take(4)) ?siteHost(s)}) (h, false),
+    ]) {
+      final found = ref.watch(siteLookProvider(key));
       // The next is only asked when this one has nothing.
-      if (logo != null || found.isLoading) break;
+      if (found.isLoading) return letter;
+      logo = found.value?.logo;
+      if (logo != null) break;
+      if (own) tech ??= found.value?.tech;
     }
-    if (logo == null) return letter;
+    if (logo == null) {
+      final made = tech ?? builtWith;
+      return made == null ? letter : TechLogo(made, size: size);
+    }
     final inner = logo.fills ? size : size * 0.68;
     return LogoTile(
       size: size,
@@ -74,6 +97,8 @@ class ResourceLogo extends StatelessWidget {
     resource.name,
     brands: [?resource.brand],
     sites: [resource.domain],
+    relatives: resource.relatives,
+    builtWith: resource.build,
     icon: resource.kind == ResourceKind.database ? resource.kind.icon : null,
     size: size,
   );
@@ -90,5 +115,28 @@ class LogoById extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = ref.watch(resourcesOnceProvider).value?[uuid];
     return r == null ? Monogram(name, size: size) : ResourceLogo(r, size: size);
+  }
+}
+
+/// What an app is made with, for the line under its name. Its type as long as that isn't known.
+class MadeWith extends ConsumerWidget {
+  const MadeWith(this.resource, {super.key});
+  final ResourceItem resource;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final host = resource.kind == ResourceKind.application && ownsSite(resource.domain)
+        ? siteHost(resource.domain)
+        : null;
+    final tech = host == null ? null : ref.watch(siteLookProvider(host)).value?.tech;
+    if (tech == null) return Text(resource.type, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        TechLogo(tech, size: 15),
+        Flexible(child: Text(techNames[tech]!, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ],
+    );
   }
 }

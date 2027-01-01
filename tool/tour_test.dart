@@ -133,6 +133,7 @@ void main() {
       for (final (brand, color) in const [('postgresql', '#336791'), ('redis', '#D82C20'), ('mysql', '#00758F')]) {
         debugLogos![brand] = _logo(color, '<circle cx="32" cy="32" r="14" fill="#fff"/>');
       }
+      debugTech = {'shop.example.com': 'nextjs', 'checkout.example.com': 'nodejs', 'guides.internal.example.com': 'astro'};
       addTearDown(() => debugLogos = null);
       final mock = (await tester.runAsync(() => MockCoolify.start(speed: 50)))!;
       addTearDown(() => tester.runAsync(mock.stop));

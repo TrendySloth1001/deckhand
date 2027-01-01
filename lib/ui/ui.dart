@@ -22,5 +22,6 @@ export 'sheets.dart';
 export 'summary.dart';
 export 'shortcuts.dart';
 export 'status.dart';
+export 'tech.dart';
 export 'usage.dart';
 export 'usage_chart.dart';
