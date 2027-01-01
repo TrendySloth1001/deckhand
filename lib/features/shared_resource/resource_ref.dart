@@ -14,7 +14,14 @@ enum ResourceKind {
 /// Points at one resource. The sections load what they need from this.
 @immutable
 class ResourceRef {
-  const ResourceRef({required this.kind, required this.uuid, required this.name, this.serverUuid, this.projectUuid, this.environment});
+  const ResourceRef({
+    required this.kind,
+    required this.uuid,
+    required this.name,
+    this.serverUuid,
+    this.projectUuid,
+    this.environment,
+  });
   final ResourceKind kind;
   final String uuid;
   final String name;

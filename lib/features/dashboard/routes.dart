@@ -1,12 +1,32 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../ui/ui.dart';
+import '../../core/router.dart';
+import '../shared_resource/shared_resource.dart';
+import 'screens/activity_screen.dart';
+import 'screens/audit_screen.dart';
+import 'screens/deployment_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/resource_vulnerabilities_screen.dart';
+import 'screens/search_screen.dart';
+import 'screens/vulnerabilities_screen.dart';
 
 final dashboardRoutes = <RouteBase>[
-  GoRoute(path: '/', builder: (_, _) => const AppPage(title: 'Home', children: [SkeletonList()])),
-  GoRoute(path: '/activity', builder: (_, _) => const AppPage(title: 'Activity', children: [SkeletonList()])),
-  GoRoute(path: '/deployments/:uuid', builder: (_, _) => const AppPage(title: 'Deployment', children: [SkeletonList()])),
-  GoRoute(path: '/search', builder: (_, _) => const AppPage(title: 'Search', children: [SkeletonList()])),
-  GoRoute(path: '/audit', builder: (_, _) => const AppPage(title: 'Audit log', children: [SkeletonList()])),
-  GoRoute(path: '/vulnerabilities', builder: (_, _) => const AppPage(title: 'Vulnerabilities', children: [SkeletonList()])),
+  GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+  GoRoute(path: Routes.activity, builder: (_, _) => const ActivityScreen()),
+  GoRoute(
+    path: '/deployments/:uuid',
+    builder: (_, s) => DeploymentScreen(s.pathParameters['uuid']!, key: ValueKey(s.pathParameters['uuid'])),
+  ),
+  GoRoute(path: Routes.search, builder: (_, _) => const SearchScreen()),
+  GoRoute(path: Routes.audit, builder: (_, _) => const AuditScreen()),
+  GoRoute(path: Routes.vulnerabilities, builder: (_, _) => const VulnerabilitiesScreen()),
+  // One resource; the kind is application, database or service.
+  GoRoute(
+    path: '${Routes.vulnerabilities}/:kind/:uuid',
+    builder: (_, s) => ResourceVulnerabilitiesScreen(
+      kind: ResourceKind.values.asNameMap()[s.pathParameters['kind']] ?? ResourceKind.application,
+      uuid: s.pathParameters['uuid']!,
+    ),
+  ),
 ];

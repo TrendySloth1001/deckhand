@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/providers.dart';
 import '../../core/auth/app_lock.dart';
 import '../../core/auth/session.dart';
 import '../../ui/ui.dart';
@@ -13,20 +15,42 @@ class LockGate extends ConsumerStatefulWidget {
   ConsumerState<LockGate> createState() => _LockGateState();
 }
 
-class _LockGateState extends ConsumerState<LockGate> {
+class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver {
   late final AppLifecycleListener _life;
   bool _away = false;
+  bool _covered = false;
+  bool _canGoBack = false;
 
   @override
   void initState() {
     super.initState();
+    // Registered before the router below it, so it is the first to hear Android's back button.
+    WidgetsBinding.instance.addObserver(this);
+    // Renews the API client as soon as the connection changes. Without a listener, the next page would
+    // renew it while being drawn, which Flutter refuses. It fails while signed out, which is fine.
+    ref.listenManual(apiProvider, (_, _) {}, onError: (_, _) {});
     _life = AppLifecycleListener(onInactive: () => setState(() => _away = true), onResume: () => setState(() => _away = false));
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _life.dispose();
     super.dispose();
+  }
+
+  /// While locked, going back leaves the app. It must not close screens or forms behind the lock.
+  @override
+  Future<bool> didPopRoute() async {
+    if (_covered) await SystemNavigator.pop();
+    return _covered;
+  }
+
+  /// Android's back gesture reaches every screen at once, so while locked the system keeps it for itself.
+  void _cover(bool covered) {
+    if (covered == _covered) return;
+    _covered = covered;
+    WidgetsBinding.instance.addPostFrameCallback((_) => SystemNavigator.setFrameworkHandlesBack(!_covered && _canGoBack));
   }
 
   @override
@@ -36,9 +60,16 @@ class _LockGateState extends ConsumerState<LockGate> {
     final locked = signedIn && ref.watch(appLockProvider) == AppLockState.locked;
     final starting = session.isLoading && !session.hasValue;
     final covered = locked || starting || (_away && signedIn);
+    _cover(covered);
     return Stack(children: [
       // Kept alive so a half-written form survives, but out of reach of touches and screen readers.
-      ExcludeSemantics(excluding: covered, child: ExcludeFocus(excluding: covered, child: widget.child)),
+      NotificationListener<NavigationNotification>(
+        onNotification: (n) {
+          _canGoBack = n.canHandlePop;
+          return _covered;
+        },
+        child: ExcludeSemantics(excluding: covered, child: ExcludeFocus(excluding: covered, child: widget.child)),
+      ),
       if (covered) Positioned.fill(child: Material(color: context.c.app, child: locked ? const _Unlock() : const SizedBox.shrink())),
     ]);
   }

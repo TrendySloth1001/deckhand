@@ -10,6 +10,7 @@ import '../features/projects/routes.dart';
 import '../features/servers/routes.dart';
 import '../features/services/routes.dart';
 import '../features/settings/routes.dart';
+import '../features/shared_resource/routes.dart';
 import '../features/shell/app_shell.dart';
 import '../features/terminal/routes.dart';
 import '../ui/ui.dart';
@@ -76,6 +77,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ...serverRoutes,
           ...terminalRoutes,
           GoRoute(path: Routes.addConnection, builder: (_, _) => const SignInScreen(adding: true)),
+          ...sharedResourceRoutes,
           ...settingsRoutes,
         ],
       ),
