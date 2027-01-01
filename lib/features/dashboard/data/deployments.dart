@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/api/json.dart';
 import '../../../core/api/providers.dart';
+import '../../shared_resource/shared_resource.dart';
 
 @immutable
 class Deployment {
@@ -201,8 +202,7 @@ final runningDeploymentsProvider = FutureProvider.autoDispose<List<Deployment>>(
   }
 });
 
-final deploymentProvider = FutureProvider.autoDispose.family<DeploymentDetail, String>((ref, uuid) async {
-  final detail = await ref.watch(deploymentsApiProvider).detail(uuid);
-  if (detail.deployment.active && ref.mounted) ref.refreshEvery(const Duration(seconds: 3));
-  return detail;
+final deploymentProvider = FutureProvider.autoDispose.family<DeploymentDetail, String>((ref, uuid) {
+  final api = ref.watch(deploymentsApiProvider);
+  return ref.refreshWhile(() => api.detail(uuid), changing: (d) => d.deployment.active);
 });

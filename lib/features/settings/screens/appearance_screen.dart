@@ -4,129 +4,63 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../ui/ui.dart';
 import '../widgets/color_picker.dart';
-import '../widgets/rows.dart';
-import '../widgets/theme_preview.dart';
+import '../widgets/swatches.dart';
+import '../widgets/theme_form.dart';
 
+/// How the app looks now, with one Edit button for all of it.
 class AppearanceScreen extends ConsumerWidget {
   const AppearanceScreen({super.key});
 
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    final chosen = await editTheme(context, ref.read(themeProvider));
+    if (chosen == null) return;
+    ref.read(themeProvider.notifier).set(chosen);
+    if (context.mounted) toast(context, 'Saved', tone: Tone.success);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final choice = ref.watch(themeProvider);
-    final set = ref.read(themeProvider.notifier).set;
+    final now = ref.watch(themeProvider);
+    final accent = now.accentId == 'custom'
+        ? 'Custom ${hexOf(now.customColor)}'
+        : accents.firstWhere((a) => a.id == now.accentId, orElse: () => accents.first).name;
     return AppPage(
       title: 'Appearance',
+      narrow: true,
       children: [
-        AppGrid(
-          minWidth: 420,
-          children: [
-            const ThemePreview(),
-            AppSection(
-              title: 'Theme',
-              child: AppSegmented<ThemeMode>(
-                options: const [
-                  Option(ThemeMode.light, 'Light'),
-                  Option(ThemeMode.dark, 'Dark'),
-                  Option(ThemeMode.system, 'System'),
-                ],
-                value: choice.mode,
-                onChanged: (mode) => set(choice.copyWith(mode: mode)),
-              ),
-            ),
-            _Accents(choice, set),
-            AppSection(
-              title: 'Surfaces',
-              padded: false,
-              child: AppRows(
-                children: [
-                  for (final s in SurfaceStyle.values)
-                    ChoiceRow(
-                      title: s.label,
-                      help: s.help,
-                      selected: s == choice.surface,
-                      onTap: () => set(choice.copyWith(surface: s)),
-                    ),
-                ],
-              ),
+        AppSection(
+          title: 'Look',
+          subtitle: 'Only on this phone',
+          padded: false,
+          actions: [
+            AppButton(
+              'Edit',
+              icon: LucideIcons.pencil,
+              onPressed: () {
+                _edit(context, ref);
+                return null;
+              },
             ),
           ],
+          child: AppRows(
+            children: [
+              DetailRow('Theme', themeModeLabel(now.mode)),
+              DetailRow(
+                'Accent colour',
+                null,
+                child: Row(
+                  children: [
+                    ColorDot(now.accent),
+                    const SizedBox(width: Gap.s),
+                    Flexible(child: Text(accent, style: context.t.body)),
+                  ],
+                ),
+              ),
+              DetailRow('Surfaces', now.surface.label, help: now.surface.help),
+            ],
+          ),
         ),
       ],
     );
   }
-}
-
-class _Accents extends ConsumerWidget {
-  const _Accents(this.choice, this.set);
-  final ThemeChoice choice;
-  final ValueChanged<ThemeChoice> set;
-
-  void _pick(BuildContext context, WidgetRef ref) {
-    set(choice.copyWith(accentId: 'custom'));
-    showColorPicker(
-      context,
-      color: choice.customColor,
-      onPicked: (color) => set(ref.read(themeProvider).copyWith(accentId: 'custom', customColor: color)),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final custom = choice.accentId == 'custom';
-    return AppSection(
-      title: 'Accent colour',
-      subtitle: custom ? 'Custom ${hexOf(choice.customColor)}' : null,
-      actions: [if (custom) AppButton('Change', icon: LucideIcons.pipette, onPressed: () => _pick(context, ref))],
-      child: Wrap(
-        spacing: Gap.s,
-        runSpacing: Gap.s,
-        children: [
-          for (final a in accents)
-            _Swatch(
-              a.name,
-              a.color,
-              selected: a.id == choice.accentId,
-              onTap: () => set(choice.copyWith(accentId: a.id)),
-            ),
-          _Swatch('Custom', choice.customColor, selected: custom, onTap: () => _pick(context, ref)),
-        ],
-      ),
-    );
-  }
-}
-
-class _Swatch extends StatelessWidget {
-  const _Swatch(this.name, this.color, {required this.selected, required this.onTap});
-  final String name;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
-    child: AppCard(
-      selected: selected,
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Gap.touch),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: Gap.s),
-            Flexible(
-              child: Text(name, style: context.t.dim.copyWith(color: selected ? context.c.fg : null)),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

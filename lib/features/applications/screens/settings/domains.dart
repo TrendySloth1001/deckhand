@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/auth/app_lock.dart';
 import '../../../../ui/ui.dart';
 import '../../data/application.dart';
 import '../../data/save.dart';
@@ -112,7 +113,7 @@ class DomainsSection extends ConsumerWidget {
       title: old == null ? 'Add domain' : 'Edit domain',
       saveLabel: old == null ? 'Add' : 'Save',
       changesOnly: false,
-      initial: {'domains': old == null ? 'https://' : app.withPort(old), 'noindex': app.noindexDomains.contains(old)},
+      initial: {'domains': old == null ? 'https://' : app.ports.put(old), 'noindex': app.noindexDomains.contains(old)},
       fields: [
         FieldSpec(
           'domains',
@@ -130,16 +131,13 @@ class DomainsSection extends ConsumerWidget {
           for (final d in app.domains)
             if (d != old) d,
         ];
-        return saveApplication(context, ref, app.uuid, {
+        return saveApplication(context, ref, app, {
           // Nothing new to ask about when the address stays the same.
-          if (old != null && url == app.withPort(old)) 'force_domain_override': true,
+          if (old != null && url == app.ports.put(old)) 'force_domain_override': true,
           'domains': old == null
-              ? [...others.map(app.withPort), url].join(',')
-              : [for (final d in app.domains) d == old ? url : app.withPort(d)].join(','),
-          'noindex_domains': [
-            ...app.noindexDomains.where(others.contains),
-            if (v['noindex'] == true) _withoutPort(url),
-          ],
+              ? [...others.map(app.ports.put), url].join(',')
+              : [for (final d in app.domains) d == old ? url : app.ports.put(d)].join(','),
+          'noindex_domains': [...app.noindexDomains.where(others.contains), if (v['noindex'] == true) withoutPort(url)],
         });
       },
     );
@@ -152,11 +150,6 @@ class DomainsSection extends ConsumerWidget {
     return '$v'.contains(',') ? 'Add one domain at a time.' : null;
   }
 
-  static String _withoutPort(String url) {
-    final uri = Uri.parse(url);
-    return uri.hasPort ? url.replaceFirst(':${uri.port}', '') : url;
-  }
-
   Future<void> _remove(BuildContext context, WidgetRef ref, String domain) async {
     final ok = await confirmAction(
       context,
@@ -165,15 +158,15 @@ class DomainsSection extends ConsumerWidget {
       button: 'Remove',
       danger: true,
     );
-    if (ok == null || !context.mounted) return;
+    if (ok == null || !await ref.read(appLockProvider.notifier).confirm('Remove $domain') || !context.mounted) return;
     await runAction(
       context,
-      () => saveApplication(context, ref, app.uuid, {
+      () => saveApplication(context, ref, app, {
         // The domains that stay were accepted before, so Coolify should not ask about them again.
         'force_domain_override': true,
         'domains': [
           for (final d in app.domains)
-            if (d != domain) app.withPort(d),
+            if (d != domain) app.ports.put(d),
         ].join(','),
       }),
       done: 'Domain removed',
@@ -184,8 +177,8 @@ class DomainsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (app.isCompose) {
       return ComposeDomainsSection(
-        services: app.composeServices,
-        onSave: (all) => saveApplication(context, ref, app.uuid, {'docker_compose_domains': all}),
+        services: [for (final s in app.composeServices) s.withPorts(app.ports)],
+        onSave: (all) => saveApplication(context, ref, app, {'docker_compose_domains': all}),
       );
     }
     return AppSection(
@@ -201,7 +194,7 @@ class DomainsSection extends ConsumerWidget {
                     title: d,
                     subtitle: Text(
                       [
-                        'Port ${app.portOf(d) ?? app.json.str('ports_exposes')?.split(',').first ?? 'missing'}',
+                        'Port ${app.ports.of(d) ?? app.json.str('ports_exposes')?.split(',').first ?? 'missing'}',
                         if (app.noindexDomains.contains(d)) 'hidden from search engines',
                       ].join(', '),
                     ),

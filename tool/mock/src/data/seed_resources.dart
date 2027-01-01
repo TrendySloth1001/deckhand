@@ -1,4 +1,5 @@
 import '../core/store.dart';
+import 'domains.dart';
 import 'factories.dart';
 
 const _analyticsCompose = '''
@@ -11,6 +12,8 @@ services:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/health"]
   worker:
     image: 'registry.example.com/reports/worker:3.2'
+  mail-view:
+    image: 'registry.example.com/reports/mail-view:3.2'
   cache:
     image: 'redis:7-alpine'
 ''';
@@ -43,7 +46,9 @@ void seedResources(Store s, Map<String, Row> at) {
       'limits_cpus': '1.5',
       'post_deployment_command': 'node scripts/warm-cache.js',
       'watch_paths': 'src/**\npackage.json',
-      'custom_labels': 'traefik.enable=true\ntraefik.http.routers.http-0-storefront.rule=Host(`shop.example.com`)',
+      'custom_labels': storedLabels(
+        'traefik.enable=true\ntraefik.http.routers.http-0-storefront.rule=Host(`shop.example.com`)',
+      ),
     },
     settings: {'is_preview_deployments_enabled': true},
   );
@@ -118,7 +123,10 @@ void seedResources(Store s, Map<String, Row> at) {
       'git_commit_sha': 'c0ffee1234567890c0ffee1234567890c0ffee12',
       'docker_compose_raw': _analyticsCompose,
       'docker_compose': _analyticsCompose,
-      'docker_compose_domains': '{"web":{"domain":"https://reports.example.com"}}',
+      // Older versions of Coolify saved mail-view as mail_view.
+      'docker_compose_domains':
+          '{"web":{"domain":"https://reports.example.com"},"mail_view":{"domain":"https://mail.reports.example.com"}}',
+      'domain_port_overrides': {'https://mail.reports.example.com': 8025},
     },
   );
   final guides = newApplication(
@@ -522,7 +530,7 @@ void _details(Store s) {
       gitType: 'github',
       status: 'running:healthy',
       fqdn: 'https://41.shop.example.com',
-    ),
+    )..['domain_port_overrides'] = {'https://41.shop.example.com': 3001},
     newPreview(
       s,
       uuid: uid('preview44'),
@@ -554,6 +562,19 @@ void _details(Store s) {
   ]);
   list(checkout, '_tags').add(s.tags[0]);
   final reports = of('appreports');
+  list(reports, '_previews').add(
+    newPreview(
+      s,
+      uuid: uid('preview7'),
+      pullRequestId: 7,
+      gitType: 'gitea',
+      fqdn: 'https://7.reports.example.com',
+    )..addAll({
+      'docker_compose_domains':
+          '{"web":{"domain":"https://7.reports.example.com"},"worker":{"domain":""},"mail-view":{"domain":"https://mail.7.reports.example.com"}}',
+      'domain_port_overrides': {'https://7.reports.example.com': 3000, 'https://mail.7.reports.example.com': 8025},
+    }),
+  );
   list(reports, '_envs').add(newEnv(s, reports, key: 'DATABASE_URL', value: 'clickhouse://FAKE'));
   list(of('appimporter'), '_tags').add(s.tags[2]);
 

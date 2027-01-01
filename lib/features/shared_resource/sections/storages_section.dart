@@ -69,15 +69,11 @@ class StoragesSection extends ConsumerWidget {
                     if (s.kind == kind)
                       AppRow(
                         title: s.name,
-                        subtitle: Text(
-                          [
-                            if (s.persistent) s.mountPath else ?s.source,
-                            ?parts[s.partUuid],
-                            if (s.readOnly) 'Read-only',
-                          ].join(' · '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        subtitle: _facts([
+                          if (s.persistent) s.mountPath else ?s.source,
+                          ?parts[s.partUuid],
+                          if (s.readOnly) 'Read-only',
+                        ]),
                         onTap: () => context.push(storagePath(resource, s.uuid)),
                       ),
                 ],
@@ -86,4 +82,7 @@ class StoragesSection extends ConsumerWidget {
       ]),
     );
   }
+
+  Widget? _facts(List<String> facts) =>
+      facts.isEmpty ? null : Text(facts.join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis);
 }

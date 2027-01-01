@@ -28,20 +28,10 @@ Future<void> openLink(BuildContext context, String url) async {
 }
 
 /// Opens the only link at once, or asks which one.
-class LinksButton extends StatelessWidget {
-  const LinksButton(this.links, {super.key});
-  final List<String> links;
-
-  @override
-  Widget build(BuildContext context) => AppIconButton(
-    LucideIcons.externalLink,
-    label: 'Open links',
-    onPressed: () => links.length == 1
-        ? openLink(context, links.single)
-        : showActions(
-            context,
-            title: 'Links',
-            actions: [for (final l in links) SheetAction(l, LucideIcons.globe, () => openLink(context, l))],
-          ),
-  );
-}
+Future<void> openOneOf(BuildContext context, List<String> links) => links.length == 1
+    ? openLink(context, links.single)
+    : showActions(
+        context,
+        title: 'Open in the browser',
+        actions: [for (final l in links) SheetAction(l, LucideIcons.globe, () => openLink(context, l))],
+      );

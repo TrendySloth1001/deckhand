@@ -103,13 +103,14 @@ void registerServerTransfer(Api api) {
       'log': <String>['Checking the target instance.'],
       'error': null,
     };
-    // There is no other Coolify to talk to, so it always ends here.
+    // There is no other Coolify to talk to, so it always ends here. With "lost" in the address it ends without a result.
+    final lost = '${c.body['target_url']}'.contains('lost');
     c.store.after(
       const Duration(seconds: 5),
       () => migration.addAll({
-        'status': 'failed',
+        'status': lost ? 'unknown' : 'failed',
         'finished_at': isoStamp(DateTime.now()),
-        'error': 'The target instance does not answer.',
+        'error': lost ? null : 'The target instance does not answer.',
       }),
     );
     return c.json({

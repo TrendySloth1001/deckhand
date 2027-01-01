@@ -60,7 +60,8 @@ void phoneTest(
   await body(tester, Phone(app, mock, owner));
   await tester.pumpWidget(const SizedBox());
   app.dispose();
-  await tester.pump();
+  // Requests that were cut off end now, and not in the check for timers that are still running.
+  await settle(tester, rounds: 2);
 });
 
 Future<void> signOutOfAll(WidgetTester tester, Phone phone) async {

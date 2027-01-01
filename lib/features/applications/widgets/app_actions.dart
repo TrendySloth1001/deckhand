@@ -86,42 +86,38 @@ class AppActions {
 
   bool get _running => ResourceStatus.parse(app.status).running || ResourceStatus.parse(app.status).changing;
 
+  /// With very large text on a phone only two buttons fit, and the menu has the rest.
+  bool get _cramped => MediaQuery.sizeOf(context).width < 480 && MediaQuery.textScalerOf(context).scale(10) > 13;
+
+  /// Everything that has no button of its own.
   Future<void> menu() => showActions(
     context,
     title: app.name,
     actions: [
       if (app.allDomains.isNotEmpty)
         SheetAction('Open in the browser', LucideIcons.externalLink, () => openOneOf(context, app.allDomains)),
-      SheetAction('Deploy', LucideIcons.rocket, deploy),
       SheetAction(
         'Deploy without cache',
         LucideIcons.hammer,
         () => deploy(force: true),
         help: 'Builds everything again. Slower.',
       ),
-      if (_running) ...[
-        SheetAction('Restart', LucideIcons.rotateCw, restart),
-        SheetAction('Stop', LucideIcons.square, stop, danger: true),
-      ] else
-        SheetAction('Start', LucideIcons.play, start, help: 'Uses the image that was built last.'),
+      if (_cramped && _running) SheetAction('Restart', LucideIcons.rotateCw, restart),
     ],
   );
 
-  /// The pinned buttons. With very large text on a phone only two fit, and the rest are in the menu.
-  Widget bar() {
-    final cramped = MediaQuery.sizeOf(context).width < 480 && MediaQuery.textScalerOf(context).scale(10) > 13;
-    final buttons = [
+  /// The pinned buttons.
+  Widget bar() => ActionBar(
+    buttons: [
       AppButton('Deploy', kind: ButtonKind.primary, expand: true, onPressed: deploy),
-      if (cramped)
-        AppButton('More', expand: true, onPressed: menu)
-      else if (_running) ...[
-        AppButton('Restart', expand: true, onPressed: restart),
+      if (!_running)
+        AppButton('Start', expand: true, onPressed: start)
+      else ...[
+        if (!_cramped) AppButton('Restart', expand: true, onPressed: restart),
         AppButton('Stop', kind: ButtonKind.danger, expand: true, onPressed: stop),
-      ] else
-        AppButton('Start', expand: true, onPressed: start),
-    ];
-    return ActionBar(buttons: buttons);
-  }
+      ],
+    ],
+  );
 }
 
 /// Shown after settings were saved, until the application is deployed.

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/app_lock.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
+import '../../../core/ssh/old_keys_section.dart';
 import '../../../core/ssh/ssh.dart';
 import '../../../core/ssh/ssh_commands.dart';
 import '../../../core/ssh/ssh_login.dart';
@@ -178,6 +179,7 @@ class _SetupState extends ConsumerState<_Setup> {
             'The address above is that of your Coolify. Change it if SSH uses another one.',
           ),
         PhoneKeySection(user: t.user),
+        const OldKeysSection(),
         if (setup?.hostKey case final key?)
           AppSection(
             title: 'Server key',

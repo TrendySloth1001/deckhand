@@ -23,7 +23,7 @@ Settings always open as plain details. Editing happens behind an Edit button.
 ## How it connects
 
 - **API token.** Deckhand talks straight to your Coolify with a token you create there. There is no Deckhand server in between, and no tracking.
-- **SSH, for the terminal and live usage.** Coolify's API offers neither. The phone makes its own key, and you allow it on your server if you want these features.
+- **SSH, for the terminal and live usage.** Coolify's API offers neither. The phone makes its own key, which you can replace at any time, and you allow it on your server if you want these features.
 - Tokens and keys are kept in the phone's Keychain or Keystore. The app opens with a fingerprint, face or PIN.
 
 Some things are only possible on Coolify's website, such as creating API tokens, sign-in providers, and updating Coolify itself.

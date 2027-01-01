@@ -1,9 +1,17 @@
+import 'package:deckhand/app.dart';
+import 'package:deckhand/core/auth/app_lock.dart';
+import 'package:deckhand/core/auth/session.dart';
 import 'package:deckhand/core/router.dart';
+import 'package:deckhand/core/storage/prefs.dart';
+import 'package:deckhand/core/storage/secure_store.dart';
 import 'package:deckhand/features/connect/sign_in_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/mock/mock_coolify.dart';
+import '../../core/auth/session_test.dart' show ShakyStore;
+import '../../support/app.dart';
 import 'support.dart';
 
 void main() {
@@ -50,6 +58,34 @@ void main() {
     await tap(tester, button('Connect'));
     expect(find.text("That doesn't look like a web address."), findsOneWidget);
     expect(phone.owner.asked, isEmpty);
+  });
+
+  phoneTest('storage that fails is said, and the connections come back with Try again', (tester, phone) async {
+    final store = ShakyStore()
+      ..values.addAll((phone.app.read(secureStoreProvider) as MemorySecureStore).values)
+      ..broken = true;
+    final app = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        prefsProvider.overrideWithValue(phone.app.read(prefsProvider)),
+        secureStoreProvider.overrideWithValue(store),
+        deviceAuthProvider.overrideWithValue(phone.owner),
+      ],
+    );
+    addTearDown(app.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(key: UniqueKey(), container: app, child: const DeckhandApp()));
+    await settle(tester);
+    expect(find.text('Could not read the saved connections'), findsOneWidget);
+    expect(find.text('API token'), findsNothing);
+    await tap(tester, button('Start again'));
+    await tap(tester, button('Cancel'));
+    expect(store.values, contains('connections.v1'));
+    store.broken = false;
+    await tap(tester, button('Try again'));
+    expect(find.byType(SignInScreen), findsNothing);
+    expect(app.read(sessionProvider).requireValue.active!.id, 'test');
+    await tester.pumpWidget(const SizedBox());
+    app.dispose();
   });
 
   phoneTest('a server that is away is explained', (tester, phone) async {

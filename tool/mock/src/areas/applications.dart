@@ -6,6 +6,7 @@ import '../core/logs.dart';
 import '../core/serialize.dart';
 import '../core/store.dart';
 import '../core/validate.dart';
+import '../data/domains.dart';
 import '../data/factories.dart';
 import 'application_fields.dart';
 import 'lookup.dart';
@@ -155,13 +156,14 @@ Never _composeDomains() => throw ApiError.invalid({
   ],
 });
 
-/// These fields have to be base64; Coolify stores them decoded.
+/// These fields have to be base64. Coolify stores them decoded, except for the labels.
 void _checkBase64(Ctx c, List<String> fields) {
   for (final field in fields) {
     final value = c.body[field];
     if (value == null) continue;
     try {
-      c.body[field] = utf8.decode(base64.decode('$value'));
+      final text = utf8.decode(base64.decode('$value'));
+      if (field != 'custom_labels') c.body[field] = text;
     } on FormatException {
       throw ApiError.invalid({
         field: ['The $field should be base64 encoded.'],
@@ -222,7 +224,7 @@ Object? _update(Ctx c) {
     _composeDomains();
   }
   checkDomains(c, c.body['domains'] as String?, except: app);
-  applyFields(c, app);
+  _save(c, app);
   c.store.touch(app);
   c.audit('api.application.updated', type: 'application', resource: app);
   if (c.boolean('instant_deploy')) {
@@ -230,6 +232,63 @@ Object? _update(Ctx c) {
     if (result.status == 'skipped') return {'message': result.message};
   }
   return {'uuid': app['uuid']};
+}
+
+/// The order in which Coolify stores things decides what the new proxy labels contain.
+void _save(Ctx c, Row app) {
+  final settings = app['_settings']! as Row;
+  final proxy = (c.store.serverOf(app)['proxy']! as Row)['type'] != 'NONE';
+  final wasManaged = settings['is_container_label_readonly_enabled'] == true;
+  final ports = app['ports_exposes'];
+  final domains = c.body['domains'] as String?;
+  final hasDomains = c.has('domains');
+  if (hasDomains) c.body.remove('domains');
+  if (c.body['docker_compose_domains'] case final List<Object?> sent) {
+    final known = composeImages(app).keys.toSet();
+    final kept = [
+      for (final item in sent.cast<Row>())
+        if (known.contains(item['name'])) item,
+    ];
+    c.body.remove('docker_compose_domains');
+    if (kept.isNotEmpty) {
+      final all = splitPorts([for (final item in kept) ?item['domain']].join(','), app['domain_port_overrides']);
+      app['domain_port_overrides'] = all.ports;
+      app['docker_compose_domains'] = jsonEncode({
+        for (final item in kept)
+          item['name']! as String: {
+            'domain': splitPorts(item['domain'] as String?).domains ?? '',
+            'redirect': ?item['redirect'],
+          },
+      });
+    }
+  }
+
+  // The settings come first, and some of them make new labels from the old redirect.
+  final redirect = app['redirect'];
+  applyFields(c, app);
+  final managed = settings['is_container_label_readonly_enabled'] == true;
+  const inSettings = [
+    'is_gzip_enabled',
+    'is_stripprefix_enabled',
+    'is_permanent_redirect_enabled',
+    'traefik_certificate_resolver',
+  ];
+  if (managed && (!wasManaged || inSettings.any(c.has))) {
+    app['custom_labels'] = proxyLabels({...app, 'redirect': redirect});
+  }
+  if (!proxy) return;
+  if (hasDomains) {
+    final split = splitPorts(domains, app['domain_port_overrides']);
+    app['fqdn'] = split.domains;
+    app['domain_port_overrides'] = split.ports;
+  }
+  if (managed &&
+      (hasDomains ||
+          c.has('noindex_domains') ||
+          c.body.keys.any((field) => field.contains('http_basic_auth')) ||
+          app['ports_exposes'] != ports)) {
+    app['custom_labels'] = proxyLabels(app);
+  }
 }
 
 void _actions(Api api) {
@@ -299,6 +358,10 @@ void _actions(Api api) {
   });
 }
 
+List<Row> _asList(Row services) => [
+  for (final service in services.entries) {'name': service.key, ...service.value as Row},
+];
+
 Row _previewJson(Row row) {
   final domains = row['docker_compose_domains'] as String?;
   return {
@@ -308,7 +371,7 @@ Row _previewJson(Row row) {
     'git_type': row['git_type'],
     'status': row['status'],
     'domains': row['fqdn'],
-    'docker_compose_domains': domains == null ? null : jsonDecode(domains),
+    'docker_compose_domains': domains == null ? null : _asList(jsonDecode(domains) as Row),
     'domain_port_overrides': row['domain_port_overrides'],
     'docker_registry_image_tag': row['docker_registry_image_tag'],
     'last_online_at': row['last_online_at'],
@@ -430,22 +493,41 @@ void _previews(Api api) {
       },
       'force_domain_override': 'boolean',
     }, plainMessages: true);
+    final ({String? domains, Map<String, int>? ports}) split;
     if (compose) {
-      final domains = c.body[field]! as List<Object?>;
-      preview['docker_compose_domains'] = jsonEncode(domains);
-      preview['fqdn'] = [for (final item in domains.cast<Row>()) ?item['domain']].join(',');
+      final sent = (c.body[field]! as List<Object?>).cast<Row>();
+      final known = [
+        for (final service in composeImages(app).entries)
+          if (!isDatabaseImage(service.value)) service.key,
+      ];
+      if (sent.any((item) => !known.contains(item['name']))) {
+        throw ApiError.invalid({
+          field: ['One or more Docker Compose services are invalid.'],
+        });
+      }
+      // Services that are left out lose their domains.
+      final services = {
+        for (final name in known) name: <String, Object?>{'domain': ''},
+        for (final item in sent)
+          item['name']! as String: <String, Object?>{
+            'domain': splitPorts(item['domain'] as String?).domains ?? '',
+            'redirect': ?item['redirect'],
+          },
+      };
+      split = splitPorts([for (final item in sent) ?item['domain']].join(','));
+      preview['docker_compose_domains'] = jsonEncode(services);
     } else {
       checkDomains(c, c.body['domains'] as String?, except: app);
-      preview['fqdn'] = c.body['domains'];
+      split = splitPorts(c.body['domains'] as String?);
     }
+    preview['fqdn'] = split.domains;
+    preview['domain_port_overrides'] = split.ports;
     c.store.touch(preview);
     c.audit('api.application.preview_updated', type: 'application', resource: app);
+    final json = _previewJson(preview);
     return {
-      'uuid': preview['uuid'],
-      'pull_request_id': preview['pull_request_id'],
-      'domains': preview['fqdn'],
-      'docker_compose_domains': compose ? c.body[field] : null,
-      'domain_port_overrides': null,
+      for (final key in ['uuid', 'pull_request_id', 'domains', 'docker_compose_domains', 'domain_port_overrides'])
+        key: json[key],
     };
   });
   api.delete('$path/{pull_request_id}', (c) {

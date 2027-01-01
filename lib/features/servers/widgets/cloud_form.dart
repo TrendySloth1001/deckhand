@@ -36,9 +36,21 @@ class _CloudFormState extends ConsumerState<CloudForm> {
   CloudCatalog get _c => widget.catalog;
 
   CloudSize? get _chosenSize => _c.sizes.where((s) => s.id == _size).firstOrNull;
-  CloudPrice? get _price {
-    final price = _chosenSize?.priceIn(_place);
-    return _p == CloudProvider.hetzner && _options.switches['enable_backups'] == true ? price?.plusPercent(20) : price;
+  Iterable<CloudSwitch> get _on => _p.switches.where((s) => _options.switches[s.field] == true);
+
+  /// What the provider charges, in words. Null when the price is not known.
+  String? get _price {
+    var price = _chosenSize?.priceIn(_place);
+    for (final s in _on) {
+      if (s.extraPercent != null) price = price?.plusPercent(s.extraPercent!);
+    }
+    return price?.text;
+  }
+
+  /// What is paid on top, for an amount that Coolify does not know.
+  String? get _extra {
+    final extras = [for (final s in _on) ?s.extraCost];
+    return extras.isEmpty ? null : 'plus ${extras.join(' and ')}, which cost extra';
   }
 
   @override
@@ -83,12 +95,12 @@ class _CloudFormState extends ConsumerState<CloudForm> {
       _problem = errors.isEmpty ? null : 'Check the fields marked in red.';
     });
     if (errors.isNotEmpty) return;
-    final price = _price;
+    final price = _price, extra = _extra;
     final ok = await confirmAction(
       context,
       title: 'Create this server and pay for it?',
       text:
-          '${price == null ? 'Coolify does not know the price. Check it at ${_p.label} first.' : '${_p.label} charges your account ${price.text}. Taxes may be added.'}'
+          '${price == null ? 'Coolify does not know the price${extra == null ? '' : ', $extra'}. Check it at ${_p.label} first.' : '${_p.label} charges your account $price${extra == null ? '' : ', $extra'}. Taxes may be added.'}'
           ' Payment goes on until you delete the server at ${_p.label}.',
       button: 'Create server',
     );
@@ -194,9 +206,10 @@ class _CloudFormState extends ConsumerState<CloudForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              _size == null ? 'Choose a ${_p.size.$2.toLowerCase()} to see the price.' : _price?.text ?? 'Not known',
+              _size == null ? 'Choose a ${_p.size.$2.toLowerCase()} to see the price.' : _price ?? 'Not known',
               style: _size == null ? context.t.dim : context.t.title,
             ),
+            if (_size != null && _extra != null) Text(_extra!, style: context.t.dim),
             const SizedBox(height: 4),
             Text('${_p.label} bills your account, not Coolify.', style: context.t.caption),
             const SizedBox(height: 10),

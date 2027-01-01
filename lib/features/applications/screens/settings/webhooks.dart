@@ -37,7 +37,7 @@ class WebhookSettings extends ConsumerWidget {
     if (ok == null || !context.mounted) return;
     await runAction(
       context,
-      () => saveApplication(context, ref, app.uuid, {'manual_webhook_secret_${pick.value}': _newSecret()}),
+      () => saveApplication(context, ref, app, {'manual_webhook_secret_${pick.value}': _newSecret()}),
       done: 'New ${pick.label} secret saved',
     );
   }

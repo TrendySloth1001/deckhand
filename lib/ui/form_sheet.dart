@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_client.dart';
+import '../core/auth/app_lock.dart';
 import 'async_view.dart';
 import 'buttons.dart';
 import 'callout.dart';
@@ -55,6 +57,7 @@ class FieldSpec {
 ///
 /// [onSave] gets only the values that changed when [changesOnly] is true. If it throws an
 /// [ApiException] with field errors they appear under the fields, and the form stays open.
+/// If a saved secret would be filled in, the phone's owner has to confirm before the form opens.
 /// Returns true once saved.
 Future<bool> showFormSheet(
   BuildContext context, {
@@ -65,8 +68,14 @@ Future<bool> showFormSheet(
   required Future<void> Function(Map<String, Object?> values) onSave,
   String saveLabel = 'Save',
   bool changesOnly = true,
-}) async =>
-    await showAppSheet<bool>(context, dismissible: false, builder: (_) => _FormSheet(title, subtitle, fields, initial, onSave, saveLabel, changesOnly)) ?? false;
+}) async {
+  final holdsSecret = fields.any((f) => f.editable && f.kind == FieldKind.secret && '${initial[f.key] ?? ''}'.isNotEmpty);
+  if (holdsSecret) {
+    final lock = ProviderScope.containerOf(context, listen: false).read(appLockProvider.notifier);
+    if (!await lock.confirm(title) || !context.mounted) return false;
+  }
+  return await showAppSheet<bool>(context, dismissible: false, builder: (_) => _FormSheet(title, subtitle, fields, initial, onSave, saveLabel, changesOnly)) ?? false;
+}
 
 class _FormSheet extends StatefulWidget {
   const _FormSheet(this.title, this.subtitle, this.fields, this.initial, this.onSave, this.saveLabel, this.changesOnly);

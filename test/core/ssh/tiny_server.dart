@@ -157,17 +157,20 @@ class _Handshake {
   final _in = BytesBuilder(), _out = BytesBuilder();
   String? _clientVersion, _serverVersion;
   late Uint8List _clientInit, _serverInit;
-  bool _clear = true;
+  bool _clear = true, _sawInit = false;
   late final SSHTransport transport;
 
   void start() {
     final wire = _Side(_toTransport.stream, StreamController());
     wire._to.stream.listen((d) {
-      if (_serverVersion == null || _out.length > 0 || d.length > 5 && d[5] == 20) {
+      // Only the version and the list of algorithms are needed. What is encrypted later can look like anything.
+      if (!_sawInit) {
         _out.add(d);
         _packets(_out, (v) => _serverVersion ??= v, _serverVersion, (p, _) {
-          if (p[0] == 20) _serverInit = p;
-          return true;
+          if (p[0] != 20) return true;
+          _serverInit = p;
+          _sawInit = true;
+          return false;
         });
       }
       outside.sink.add(d);

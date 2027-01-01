@@ -46,7 +46,8 @@ class CloudSize {
   /// Where it can be had; null means everywhere.
   final Set<Object>? places;
 
-  bool isIn(Object? place) => place == null || (places?.contains(place) ?? true);
+  /// An empty list of places means sold out everywhere.
+  bool isIn(Object? place) => places == null || (place == null ? places!.isNotEmpty : places!.contains(place));
 
   /// What it has and costs, for a list to choose from.
   String about(Object? place) => [?specs, priceIn(place)?.text ?? 'Price depends on the place'].join('\n');
@@ -75,11 +76,17 @@ class CloudExtra {
 
 /// A yes or no setting of a provider.
 class CloudSwitch {
-  const CloudSwitch(this.field, this.label, {this.initial = false, this.help});
+  const CloudSwitch(this.field, this.label, {this.initial = false, this.help, this.extraPercent, this.extraCost});
   final String field;
   final String label;
   final bool initial;
   final String? help;
+
+  /// How much it adds to the price, when the provider says so.
+  final int? extraPercent;
+
+  /// Words for what it adds when the amount is not known, for example "weekly backups".
+  final String? extraCost;
 }
 
 /// How one provider names things, and where its lists are.
@@ -99,7 +106,12 @@ enum CloudProvider {
     switches: [
       CloudSwitch('enable_ipv4', 'Enable IPv4', initial: true),
       CloudSwitch('enable_ipv6', 'Enable IPv6', initial: true),
-      CloudSwitch('enable_backups', 'Enable Hetzner backups', help: 'Adds 20% to the price of the server.'),
+      CloudSwitch(
+        'enable_backups',
+        'Enable Hetzner backups',
+        help: 'Adds 20% to the price of the server.',
+        extraPercent: 20,
+      ),
     ],
   ),
   digitalocean(
@@ -141,6 +153,7 @@ enum CloudProvider {
         'enable_backups',
         'Enable weekly Hostinger backups',
         help: 'Costs extra. Check the price at Hostinger first.',
+        extraCost: 'weekly backups',
       ),
     ],
     cloudInit: false,
@@ -178,6 +191,7 @@ class CloudCatalog {
     required this.images,
     required this.extras,
     this.scripts = const [],
+    this.unread = const {},
   });
   final List<CloudPlace> places;
   final List<CloudSize> sizes;
@@ -186,7 +200,12 @@ class CloudCatalog {
   /// By API field.
   final Map<String, List<CloudExtra>> extras;
   final List<CloudExtra> scripts;
+
+  /// Optional lists that this token may not read, by their name at the provider.
+  final Set<String> unread;
 }
+
+const postInstallScripts = 'post-install-scripts';
 
 typedef CatalogKey = (CloudProvider provider, String tokenUuid);
 
@@ -195,14 +214,26 @@ final cloudCatalogProvider = FutureProvider.autoDispose.family<CloudCatalog, Cat
   final api = ref.watch(apiProvider);
   Future<List<Json>> load(String list) => api.getList('/${p.name}/$list', query: {'cloud_provider_token_uuid': token});
   final lists = await Future.wait([for (final l in p.lists) load(l)]);
-  final extraLists = await Future.wait([for (final e in p.extras.values) load(e.$1)]);
-  final scripts = p == CloudProvider.hostinger ? await load('post-install-scripts') : const <Json>[];
+  // Some tokens can't read these, and nobody needs them to create a server.
+  final unread = <String>{};
+  Future<List<Json>> tryLoad(String list) async {
+    try {
+      return await load(list);
+    } on ApiException {
+      unread.add(list);
+      return const [];
+    }
+  }
+
+  final extraLists = await Future.wait([for (final e in p.extras.values) tryLoad(e.$1)]);
+  final scripts = p == CloudProvider.hostinger ? await tryLoad(postInstallScripts) : const <Json>[];
   return CloudCatalog(
     places: [for (final j in lists[0]) ?_place(p, j)],
     sizes: [for (final j in lists[1]) ..._sizes(p, j)],
     images: [for (final j in lists[2]) ?_image(p, j)],
     extras: {for (final (i, field) in p.extras.keys.indexed) field: _extras(extraLists[i])},
     scripts: _extras(scripts),
+    unread: unread,
   );
 });
 
@@ -245,7 +276,10 @@ List<CloudSize> _sizes(CloudProvider p, Json j) {
           specs: _specs(j.integer('cores'), j.decimal('memory'), j.integer('disk')),
           arch: j.str('architecture'),
           priceByPlace: prices,
-          places: prices.keys.toSet(),
+          // Prices also name places where it is sold out.
+          places: j['locations'] is List
+              ? {for (final x in j.objects('locations')) ?x.str('name')}
+              : prices.keys.toSet(),
         ),
       ];
     case CloudProvider.digitalocean:

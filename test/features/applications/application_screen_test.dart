@@ -1,4 +1,6 @@
 import 'package:deckhand/ui/ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
@@ -9,7 +11,8 @@ void main() {
     t,
   ) async {
     expect(find.text('storefront'), findsWidgets);
-    expect(find.textContaining('Online shop / production'), findsOneWidget);
+    expect(find.textContaining('Online shop'), findsWidgets);
+    expect(find.text(' / production'), findsOneWidget);
     expect(find.text('acme-example/storefront'), findsOneWidget);
     expect(find.text('Deploy'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
@@ -19,6 +22,36 @@ void main() {
     expect(find.text('https://shop.example.com'), findsOneWidget);
   });
 
+  for (final (size, scale) in const [(Size(390, 844), 1.0), (Size(320, 640), 2.0)]) {
+    appTest('the header shows the whole environment name at ${size.width} and $scale', appPath('appstorefront'), (
+      tester,
+      t,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await settle(tester, rounds: 3);
+      bool cut(String text) => tester
+          .renderObject<RenderParagraph>(
+            find.descendant(of: find.textContaining(text), matching: find.byType(RichText)),
+          )
+          .didExceedMaxLines;
+      expect(cut(' / production'), false);
+      if (scale == 1) expect(cut('  ·  Online shop'), false);
+    });
+  }
+
+  appTest('the buttons are words, and the menu has the rest', appPath('appstorefront'), (tester, t) async {
+    final bar = tester.widget<ActionBar>(find.byType(ActionBar));
+    expect(
+      [for (final b in bar.buttons) (b.label, b.kind, b.icon)],
+      [('Deploy', ButtonKind.primary, null), ('Restart', ButtonKind.normal, null), ('Stop', ButtonKind.danger, null)],
+    );
+    await t.tap(find.byTooltip('More actions'));
+    final menu = find.byType(SheetBody);
+    expect(find.descendant(of: menu, matching: find.text('Open in the browser')), findsOneWidget);
+    expect(find.descendant(of: menu, matching: find.text('Stop')), findsNothing);
+  });
+
   appTest('every tab opens', appPath('appstorefront'), (tester, t) async {
     const tabs = {
       'Deployments': 'History',
@@ -26,7 +59,7 @@ void main() {
       'Previews': 'Preview #41',
       'Servers': 'Primary, network',
       'DNS': 'shop.example.com',
-      'Security': 'Findings',
+      'Security': 'Vulnerabilities',
     };
     for (final tab in ['Environment', 'Storage', 'Tasks', 'Containers', 'Manage', 'Logs']) {
       await t.tap(find.descendant(of: find.byType(AppTabs), matching: find.text(tab)));

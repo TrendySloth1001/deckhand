@@ -46,6 +46,62 @@ void main() {
     expect((made['type'], made['private_key_uuid']), ('sftp', uid('keymain')));
   });
 
+  appTest('going from a key to a password needs the password', (tester) async {
+    final mock = await startMock(tester);
+    final made = await call(
+      tester,
+      mock,
+      '/s3-storages',
+      method: 'POST',
+      body: {
+        'type': 'sftp',
+        'name': 'Box',
+        'endpoint': 'sftp://backup.example.com:23/home',
+        'key': 'backup',
+        'private_key_uuid': uid('keymain'),
+      },
+    );
+    await open(tester, mock, DatabaseRoutes.storage('${made['uuid']}'));
+    await tap(tester, editOf('Details'));
+    await tap(tester, find.text('Private key').last);
+    await tap(tester, find.text('Password').last);
+    await tap(tester, button('Save'));
+    expect(find.text('Password is needed.'), findsOneWidget);
+    await type(tester, 'Password', 'FAKE-password');
+    await tap(tester, button('Save'));
+    final after = await call(tester, mock, '/s3-storages/${made['uuid']}');
+    expect((after['private_key_uuid'], after['secret']), (null, 'FAKE-password'));
+  });
+
+  appTest('the form with the saved login opens only after the phone confirms', (tester) async {
+    final mock = await startMock(tester);
+    final lock = watchLock(await open(tester, mock, DatabaseRoutes.storage(_backups)))..allow = false;
+    await tap(tester, editOf('Details'));
+    expect((lock.asked, find.text('Edit storage').evaluate().length), (1, 0));
+    lock.allow = true;
+    await tap(tester, editOf('Details'));
+    expect(find.text('Edit storage'), findsOneWidget);
+    await tap(tester, button('Cancel'));
+  });
+
+  appTest('the pretend server takes the four kinds of storage that Coolify has', (tester) async {
+    final mock = await startMock(tester);
+    for (final (type, endpoint) in [
+      ('ftps', 'ftps://backup.example.com:21/home'),
+      ('webdav', 'https://cloud.example.com/dav'),
+      ('azure', 'https://azure.example.com'),
+    ]) {
+      final made = await call(
+        tester,
+        mock,
+        '/s3-storages',
+        method: 'POST',
+        body: {'type': type, 'name': 'Copy', 'endpoint': endpoint, 'key': 'backup', 'secret': 'FAKE'},
+      );
+      expect(made['uuid'], type == 'azure' ? isNull : isNotNull, reason: type);
+    }
+  });
+
   appTest('shows, edits, checks and deletes a storage', (tester) async {
     final mock = await startMock(tester);
     await open(tester, mock, DatabaseRoutes.storage(_backups));

@@ -82,6 +82,18 @@ void _keys(Api api) {
   });
 }
 
+/// An SFTP storage logs in with a private key or with a password. Choosing a key clears the password.
+Row _sftpLogin(Ctx c, [String saved = '']) {
+  if (c.filled('private_key_uuid')) return {'private_key_uuid': c.body['private_key_uuid'], 'secret': ''};
+  if (c.filled('secret')) return {'private_key_uuid': null, 'secret': c.body['secret']};
+  if (c.has('private_key_uuid') && saved.isEmpty) {
+    throw ApiError.invalid({
+      'secret': ['Send a password (secret) to log in without a private key.'],
+    });
+  }
+  return {if (c.has('private_key_uuid')) 'private_key_uuid': null, 'secret': saved};
+}
+
 void _storages(Api api) {
   Row json(Ctx c, Row row) => clean(
     row,
@@ -117,12 +129,7 @@ void _storages(Api api) {
   api.post(path, (c) {
     c.requireJson();
     final type = c.body['type'] ?? 's3';
-    final rules = {
-      ...common,
-      ...connection(type),
-      // Coolify also has other kinds of storage; the pretend server takes these.
-      'type': 'string|in:s3,sftp,azure',
-    };
+    final rules = {...common, ...connection(type), 'type': 'string|in:s3,sftp,ftps,webdav'};
     validate(c.body, {
       ...rules,
       for (final field in [
@@ -153,6 +160,7 @@ void _storages(Api api) {
       'unusable_email_sent': false,
       'team_id': c.store.team['id'],
       ...c.body,
+      if (type == 'sftp') ..._sftpLogin(c),
     };
     c.store.s3Storages.add(row);
     c.audit('api.s3_storage.created', type: 's3_storage', resource: row);
@@ -163,7 +171,8 @@ void _storages(Api api) {
     final row = find(c);
     final rules = {...common, ...connection(row['type'])};
     validate(c.body, rules, allowed: rules.keys);
-    row.addAll(c.body);
+    final login = row['type'] == 'sftp' ? _sftpLogin(c, '${row['secret'] ?? ''}') : const <String, Object?>{};
+    row.addAll({...c.body, ...login});
     c.store.touch(row);
     c.audit('api.s3_storage.updated', type: 's3_storage', resource: row);
     return {'uuid': row['uuid']};
@@ -182,7 +191,7 @@ void _storages(Api api) {
     return {
       'valid': valid,
       'message': valid
-          ? '${row['type'] == 'sftp' ? 'SFTP' : 'S3'} storage connection is valid.'
+          ? '${const {'sftp': 'SFTP', 'ftps': 'FTPS', 'webdav': 'WebDAV'}[row['type']] ?? 'S3'} storage connection is valid.'
           : 'Error executing "ListObjectsV2": the access key does not exist (403 Forbidden).',
     };
   });

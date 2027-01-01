@@ -42,6 +42,14 @@ Future<bool> runAction(BuildContext context, Future<void> Function() action, {St
 
 /// A sheet from the bottom on a phone, and a centred panel on a tablet.
 Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder, bool dismissible = true}) {
+  // A list drops rows that scroll out of view, for example when the keyboard makes it shorter.
+  // What opened this sheet has to stay until it is closed, or the sheet could no longer save.
+  final keep = KeepAliveHandle();
+  KeepAliveNotification(keep).dispatch(context);
+  return _openSheet<T>(context, builder, dismissible).whenComplete(keep.dispose);
+}
+
+Future<T?> _openSheet<T>(BuildContext context, WidgetBuilder builder, bool dismissible) {
   final c = context.c;
   if (MediaQuery.sizeOf(context).width >= 720) {
     return showDialog<T>(
@@ -94,8 +102,8 @@ class SheetBody extends StatelessWidget {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Semantics(header: true, child: Text(title, style: context.t.title.copyWith(fontSize: 16))),
-                  if (subtitle != null) Text(subtitle!, style: context.t.caption),
+                  Semantics(container: true, header: true, child: Text(title, style: context.t.title.copyWith(fontSize: 16))),
+                  if (subtitle != null) Semantics(container: true, child: Text(subtitle!, style: context.t.caption)),
                 ]),
               ),
               AppIconButton(Icons.close, label: 'Close', onPressed: onClose ?? () => Navigator.of(context).maybePop()),
@@ -106,7 +114,7 @@ class SheetBody extends StatelessWidget {
             Container(
               decoration: BoxDecoration(border: Border(top: BorderSide(color: context.c.cardBorder))),
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-              child: SafeArea(top: false, child: Row(children: [for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: b)]])),
+              child: SafeArea(top: false, child: ButtonRow(buttons: buttons)),
             )
           else
             SizedBox(height: MediaQuery.paddingOf(context).bottom),

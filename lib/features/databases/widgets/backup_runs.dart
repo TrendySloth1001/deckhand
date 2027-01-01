@@ -79,7 +79,8 @@ class _RunRow extends ConsumerWidget {
       buttons: [
         if (!run.running)
           AppButton(
-            'Delete',
+            'Delete backup',
+            icon: LucideIcons.trash2,
             expand: true,
             kind: ButtonKind.danger,
             onPressed: () {

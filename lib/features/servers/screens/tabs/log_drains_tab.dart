@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/api/json.dart';
 import '../../../../ui/ui.dart';
 import '../../data/server.dart';
 import '../../data/servers_repository.dart';
@@ -13,6 +14,28 @@ class LogDrainsTab extends ConsumerWidget {
 
   PartKey get _part => (server.uuid, ServerPart.drains);
 
+  static const _drains = {
+    'is_logdrain_newrelic_enabled': 'New Relic',
+    'is_logdrain_axiom_enabled': 'Axiom',
+    'is_logdrain_cloudwatch_enabled': 'Amazon CloudWatch Logs',
+    'is_logdrain_custom_enabled': 'Custom Fluent Bit',
+  };
+
+  /// Coolify runs one log drain, but its API would save a second one without a word.
+  Future<void> _save(WidgetRef ref, Map<String, Object?> changes) async {
+    if (_drains.keys.any((k) => changes[k] == true)) {
+      final now = await ref.read(serversRepositoryProvider).part(_part);
+      for (final MapEntry(:key, value: name) in _drains.entries) {
+        if (now.boolean(key) == true && !changes.containsKey(key)) {
+          throw FormatException(
+            '$name already gets the logs, and only one log drain can be on. Turn that one off first.',
+          );
+        }
+      }
+    }
+    await ref.savePart(_part, changes);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => PartView(
     _part,
@@ -21,7 +44,7 @@ class LogDrainsTab extends ConsumerWidget {
         title: title,
         subtitle: subtitle,
         values: s,
-        onSave: (changes) => ref.savePart(_part, changes),
+        onSave: (changes) => _save(ref, changes),
         fields: [
           FieldSpec(switchField, 'Send logs', kind: FieldKind.toggle),
           ...fields,
@@ -61,7 +84,7 @@ class LogDrainsTab extends ConsumerWidget {
             SecretCodeSection(
               title: 'Custom Fluent Bit',
               values: s,
-              onSave: (changes) => ref.savePart(_part, changes),
+              onSave: (changes) => _save(ref, changes),
               fields: [
                 const FieldSpec('is_logdrain_custom_enabled', 'Send logs', kind: FieldKind.toggle),
                 secretField(

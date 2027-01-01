@@ -142,7 +142,9 @@ class ChannelSettings {
 
   Map<String, Object?> toApi(Map<String, Object?> changes) {
     if (_email) return emailChanges(json, changes);
-    if ((changes['${channel.name}_enabled'] ?? enabled) == true) requireFilled(json, changes, _secrets);
+    if ((changes['${channel.name}_enabled'] ?? enabled) == true) {
+      requireFilled(json, changes, _secrets, turningOn: !enabled);
+    }
     return changes;
   }
 

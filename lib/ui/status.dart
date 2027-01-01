@@ -68,7 +68,7 @@ class StatusBadge extends StatelessWidget {
         children: [
           StatusDot(status.tone, pulse: status.changing),
           const SizedBox(width: 6),
-          Flexible(child: Text(status.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: small ? context.t.caption.copyWith(color: context.c.fgDim) : context.t.dim)),
+          Flexible(child: Text(status.label, maxLines: context.largeText ? null : 1, overflow: context.largeText ? null : TextOverflow.ellipsis, style: small ? context.t.caption.copyWith(color: context.c.fgDim) : context.t.dim)),
         ],
       );
 }
@@ -141,15 +141,25 @@ class AppTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    return Container(
-      padding: EdgeInsets.only(left: 7, right: onRemove == null ? 7 : 0, top: 2, bottom: 2),
-      decoration: BoxDecoration(color: c.control, border: Border.all(color: c.controlBorder), borderRadius: BorderRadius.circular(5)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (tone != null) Padding(padding: const EdgeInsets.only(right: 5), child: StatusDot(tone!)),
-        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.t.caption.copyWith(color: c.fgDim, fontWeight: FontWeight.w500))),
-        if (onRemove != null) AppRemove(onRemove!, label: 'Remove $label'),
-      ]),
-    );
+    final box = BoxDecoration(color: c.control, border: Border.all(color: c.controlBorder), borderRadius: BorderRadius.circular(5));
+    final words = [
+      if (tone != null) Padding(padding: const EdgeInsets.only(right: 5), child: StatusDot(tone!)),
+      Flexible(child: Text(label, maxLines: context.largeText ? null : 1, overflow: context.largeText ? null : TextOverflow.ellipsis, style: context.t.caption.copyWith(color: c.fgDim, fontWeight: FontWeight.w500))),
+    ];
+    if (onRemove == null) {
+      return Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: box, child: Row(mainAxisSize: MainAxisSize.min, children: words));
+    }
+    // The tag looks small, but its remove button has a full-size area to hit.
+    return Stack(children: [
+      Positioned.fill(top: 8, bottom: 8, child: DecoratedBox(decoration: box)),
+      Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Row(mainAxisSize: MainAxisSize.min, children: words))),
+          AppRemove(onRemove!, label: 'Remove $label'),
+        ]),
+      ),
+    ]);
   }
 }
 
@@ -161,6 +171,6 @@ class AppRemove extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         button: true,
         label: label,
-        child: InkResponse(onTap: onTap, radius: 18, child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.close, size: 13, color: context.c.fgFaint))),
+        child: InkResponse(onTap: onTap, radius: 18, child: SizedBox.square(dimension: Gap.touch, child: Icon(Icons.close, size: 13, color: context.c.fgFaint))),
       );
 }

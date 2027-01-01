@@ -6,6 +6,7 @@ import '../../../core/api/json.dart';
 import '../../../core/api/providers.dart';
 import '../../../ui/ui.dart';
 import '../resource_ref.dart';
+import 'refresh_while.dart';
 import 'volume_backups.dart' show runStatus;
 
 @immutable
@@ -66,11 +67,12 @@ final tasksProvider = FutureProvider.autoDispose.family<List<ScheduledTask>, Res
   ],
 );
 
-final taskRunsProvider = FutureProvider.autoDispose.family<List<TaskRun>, TaskKey>((ref, key) async {
-  final runs = [for (final j in await ref.watch(apiProvider).getList('${key.api}/executions')) TaskRun(j)];
-  runs.sort((a, b) => (b.startedAt ?? DateTime(0)).compareTo(a.startedAt ?? DateTime(0)));
-  if (ref.mounted && runs.any((r) => r.status.changing)) ref.refreshEvery(const Duration(seconds: 3));
-  return runs;
+final taskRunsProvider = FutureProvider.autoDispose.family<List<TaskRun>, TaskKey>((ref, key) {
+  final api = ref.watch(apiProvider);
+  return ref.refreshWhile(() async {
+    final runs = [for (final j in await api.getList('${key.api}/executions')) TaskRun(j)];
+    return runs..sort((a, b) => (b.startedAt ?? DateTime(0)).compareTo(a.startedAt ?? DateTime(0)));
+  }, changing: (runs) => runs.any((r) => r.status.changing));
 });
 
 final taskRepositoryProvider = Provider<TaskRepository>((ref) => TaskRepository(ref.watch(apiProvider)));

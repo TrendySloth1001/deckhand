@@ -13,7 +13,7 @@ class DestinationsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final add = AppButton(
-      'New',
+      'Add',
       icon: LucideIcons.plus,
       onPressed: () => createDestination(context, ref, server: server),
     );

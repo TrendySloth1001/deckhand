@@ -144,6 +144,11 @@ class _Delete extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => DangerZone(
     title: 'Delete storage',
     text: 'Coolify forgets this storage. The files in it stay.',
-    action: AppButton('Delete storage', kind: ButtonKind.danger, onPressed: () => _delete(context, ref)),
+    action: AppButton(
+      'Delete storage',
+      icon: LucideIcons.trash2,
+      kind: ButtonKind.danger,
+      onPressed: () => _delete(context, ref),
+    ),
   );
 }

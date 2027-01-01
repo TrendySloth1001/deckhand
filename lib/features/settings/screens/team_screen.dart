@@ -14,7 +14,7 @@ class TeamScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppPage(
-    title: 'Team',
+    title: 'Team and members',
     onRefresh: () {
       ref.invalidate(teamMembersProvider);
       return ref.refresh(teamProvider.future);

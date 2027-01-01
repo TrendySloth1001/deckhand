@@ -1,8 +1,12 @@
 import 'dart:convert';
 
 import '../../../core/api/json.dart';
+import 'compose.dart';
+import 'domains.dart';
 
 export '../../../core/api/json.dart' show Json, JsonRead;
+export 'compose.dart' show ComposeService;
+export 'domains.dart' show DomainPorts, splitDomains, withoutPort;
 
 /// Fields that only a token with read:sensitive gets.
 const secretFields = {
@@ -71,39 +75,28 @@ class AppInfo {
   bool isHidden(String field) => secretFields.contains(field) && !json.containsKey(field);
 
   List<String> get domains => splitDomains(json.str('fqdn'));
-  Set<String> get noindexDomains => {
-    for (final d in _decoded(json['noindex_domains']) is List ? _decoded(json['noindex_domains']) as List : const [])
-      '$d',
+  Set<String> get noindexDomains => switch (decodedJson(json['noindex_domains'])) {
+    final List l => {for (final d in l) '$d'},
+    _ => const {},
   };
 
-  /// The port a domain is sent to when it isn't the application's own.
-  int? portOf(String domain) {
-    final map = _decoded(json['domain_port_overrides']);
-    return map is Map ? int.tryParse('${map[domain] ?? ''}') : null;
-  }
+  late final ports = DomainPorts(json['domain_port_overrides']);
 
-  /// A domain with its own port, as the API takes it. Without it, saving the list could drop the port.
-  String withPort(String domain) {
-    final port = portOf(domain), uri = Uri.tryParse(domain);
-    return port == null || uri == null || uri.hasPort ? domain : uri.replace(port: port).toString();
-  }
+  late final List<ComposeService> composeServices = servicesWith(parseComposeDomains(json['docker_compose_domains']));
 
-  late final List<ComposeService> composeServices = _composeServices();
+  /// The services of the Compose file with the domains of this application or of one of its previews.
+  List<ComposeService> servicesWith(List<ComposeService> saved) =>
+      composeServicesOf(json.str('docker_compose_raw'), saved);
 
   /// Every public address, also those of Compose services.
   List<String> get allDomains => isCompose ? [for (final s in composeServices) ...s.domains] : domains;
-
-  List<ComposeService> _composeServices() {
-    final saved = parseComposeDomains(json['docker_compose_domains']);
-    final names = {...composeServiceNames(json.str('docker_compose_raw') ?? ''), ...saved.map((s) => s.name)};
-    return [for (final n in names) saved.where((s) => s.name == n).firstOrNull ?? ComposeService(n, const [], null)];
-  }
 
   /// Everything a settings form can show, by the name the API takes.
   late final Map<String, Object?> values = {
     for (final e in settings.entries) e.key: _plain(settings, e.key),
     for (final e in json.entries)
       if (e.key != 'settings') e.key: _plain(json, e.key),
+    'custom_labels': readableLabels(json.str('custom_labels')),
     'use_build_server': settings.boolean('is_build_server_enabled'),
     'site_type': settings.boolean('is_spa') == true && settings.boolean('is_static') == true
         ? 'spa'
@@ -116,62 +109,14 @@ class AppInfo {
   static Object? _plain(Json j, String k) => _switch.hasMatch(k) ? j.boolean(k) : j[k];
 }
 
-class ComposeService {
-  const ComposeService(this.name, this.domains, this.redirect);
-  final String name;
-  final List<String> domains;
-  final String? redirect;
-}
-
-List<String> splitDomains(String? text) => [
-  for (final d in (text ?? '').split(RegExp(r'[,\s]+')))
-    if (d.isNotEmpty) d,
-];
-
-Object? _decoded(Object? v) {
-  if (v is! String) return v;
+/// Coolify sends labels that were written by hand in base64, and the ones it made itself as plain text.
+String? readableLabels(String? labels) {
+  if (labels == null || !RegExp(r'^[A-Za-z0-9+/]+={0,2}$').hasMatch(labels)) return labels;
   try {
-    return jsonDecode(v);
+    final text = utf8.decode(base64.decode(labels));
+    // A short label can look like base64 by chance, but then it doesn't become readable text.
+    return text.contains(RegExp(r'[\x00-\x08\x0E-\x1F\x7F]')) ? labels : text;
   } on FormatException {
-    return null;
+    return labels;
   }
-}
-
-/// Applications send a map by service name as text, and previews send a list.
-List<ComposeService> parseComposeDomains(Object? raw) {
-  ComposeService one(String name, Object? v) => ComposeService(
-    name,
-    splitDomains(v is Map ? v['domain']?.toString() : v?.toString()),
-    v is Map ? v['redirect']?.toString() : null,
-  );
-  return switch (_decoded(raw)) {
-    final Map m => [for (final e in m.entries) one('${e.key}', e.value)],
-    final List l => [
-      for (final e in l)
-        if (e is Map) one('${e['name']}', e),
-    ],
-    _ => const [],
-  };
-}
-
-/// The names under `services:` in a Compose file. Enough for that, without a YAML library.
-List<String> composeServiceNames(String yaml) {
-  final names = <String>[];
-  var inside = false;
-  int? indent;
-  for (final line in const LineSplitter().convert(yaml)) {
-    final text = line.trimLeft();
-    if (text.isEmpty || text.startsWith('#')) continue;
-    final depth = line.length - text.length;
-    if (depth == 0) {
-      inside = text.startsWith('services:');
-      indent = null;
-    } else if (inside) {
-      indent ??= depth;
-      if (depth != indent) continue;
-      final m = RegExp(r'''^["']?([A-Za-z0-9._-]+)["']?\s*:''').firstMatch(text);
-      if (m != null) names.add(m[1]!);
-    }
-  }
-  return names;
 }

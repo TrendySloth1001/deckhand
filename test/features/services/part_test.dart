@@ -61,21 +61,44 @@ void main() {
     expect((await read(tester, mock, web))['fqdn'], 'https://queue.example.com');
   });
 
-  appTest('a database is made public, with the server explaining a missing port', (tester) async {
+  appTest('a database is made public, and gets a new port only by closing the old one', (tester) async {
     final mock = await startMock(tester);
     await open(tester, mock, postgres);
-    await edit(tester, 'Public access');
-    await tester.tap(find.byType(Switch));
-    await tester.pump();
-    await press(tester, 'Save');
-    expect(find.text('A public port is required when the database is public.'), findsOneWidget);
-    await fill(tester, 'Public port', '70000');
-    await press(tester, 'Save');
+    Future<(Object?, Object?)> now() async {
+      final part = await read(tester, mock, postgres);
+      return (part['is_public'], part['public_port']);
+    }
+
+    await press(tester, 'Make public');
+    await press(tester, 'Continue');
+    expect(find.text('Public port is needed.'), findsOneWidget);
+    await fill(tester, 'Public port *', '70000');
+    await press(tester, 'Continue');
     expect(find.text('Use a port from 1 to 65535.'), findsOneWidget);
-    await fill(tester, 'Public port', '5433');
-    await press(tester, 'Save');
-    final now = await read(tester, mock, postgres);
-    expect((now['is_public'], now['public_port']), (true, 5433));
+    await fill(tester, 'Public port *', '54320');
+    await press(tester, 'Continue');
+    await press(tester, 'Make public');
+    expect(find.textContaining('already used'), findsOneWidget);
+    await fill(tester, 'Public port *', '5433');
+    await press(tester, 'Continue');
+    await press(tester, 'Cancel');
+    expect((await now()).$1, isFalse);
+    await press(tester, 'Continue');
+    await press(tester, 'Make public');
+    expect(await now(), (true, 5433));
+    expect(find.text('Open to the internet'), findsOneWidget);
+
+    // Coolify doesn't move an open port, so a new one is only asked for after closing it.
+    final section = find.widgetWithText(AppSection, 'Public access');
+    expect(find.descendant(of: section, matching: find.widgetWithText(AppButton, 'Edit')), findsNothing);
+    await press(tester, 'Make private');
+    await press(tester, 'Make private');
+    expect((await now()).$1, isFalse);
+    await press(tester, 'Make public');
+    await fill(tester, 'Public port *', '15432');
+    await press(tester, 'Continue');
+    await press(tester, 'Make public');
+    expect(await now(), (true, 15432));
   });
 
   appTest('one part stops and starts without the others', (tester) async {

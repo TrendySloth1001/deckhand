@@ -20,23 +20,48 @@ int _tabFor(String location) {
   }
   if (location.startsWith('/deployments')) return 3;
   if (RegExp('^/(applications|databases|services)/').hasMatch(location)) return 1;
-  if (location.startsWith('/terminal')) return 2;
+  // Pages that the More tab lists, whatever they start with.
+  if (RegExp(r'^/(audit|vulnerabilities|terminal)(/|$)').hasMatch(location)) return 4;
   return 0;
 }
 
 /// The frame around every signed-in screen: a bottom bar on a phone, a rail on anything wider.
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.location, required this.child});
   final String location;
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  /// The connection whose data is on screen.
+  late String? _shown = ref.read(sessionProvider).value?.active?.id;
+  bool _clearing = false;
+
+  /// What belongs to one Coolify must never be shown for another. A provider keeps its last value for
+  /// as long as anything watches it, so the screens are taken away completely, the providers they
+  /// used are thrown away, and only then the same addresses are opened for the new connection.
+  Future<void> _clear() async {
+    if (_clearing) return;
+    _clearing = true;
+    final app = ProviderScope.containerOf(context, listen: false);
+    await WidgetsBinding.instance.endOfFrame;
+    await app.pump();
+    _clearing = false;
+    if (mounted) setState(() => _shown = ref.read(sessionProvider).value?.active?.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.c;
+    final location = widget.location;
     final selected = _tabFor(location);
     final active = ref.watch(sessionProvider).value?.active;
-    // A new connection gets new screens, so nothing from the last one stays visible.
-    final body = KeyedSubtree(key: ValueKey(active?.id), child: child);
+    final same = active?.id == _shown;
+    if (!same) _clear();
+    final body = same && !_clearing ? widget.child : const SizedBox.expand();
 
     if (Breaks.isWide(context)) {
       final labels = MediaQuery.sizeOf(context).width >= 1100;

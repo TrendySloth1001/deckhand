@@ -76,6 +76,7 @@ List<Widget> containerSettings(AppInfo app) {
     SettingsCard(
       app,
       title: 'Labels',
+      private: true,
       fields: [
         if (!app.isCompose)
           choice(

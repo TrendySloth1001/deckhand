@@ -286,7 +286,7 @@ void _parts(Api api, {required bool application}) {
     final (service, part) = find(c);
     final rules = application ? _applicationRules : _databaseRules;
     validate(c.body, rules, allowed: rules.keys, plainMessages: true);
-    if (!application) _checkPublic(c, part);
+    if (!application) _checkPublic(c, service, part);
     if (c.has('url')) {
       checkDomains(c, c.body['url'] as String?, except: service);
       part['fqdn'] = c.body['url'];
@@ -318,7 +318,7 @@ void _parts(Api api, {required bool application}) {
   api.post('$one/stop', action('stop', (store, part) => stopLater(store, [part])));
 }
 
-void _checkPublic(Ctx c, Row part) {
+void _checkPublic(Ctx c, Row service, Row part) {
   if (c.has('is_public') && c.body['is_public'] != part['is_public']) {
     c.requireDeploy(
       'Making a database public or private starts or stops its proxy on the server, so it needs a token with the deploy permission.',
@@ -330,6 +330,16 @@ void _checkPublic(Ctx c, Row part) {
     throw ApiError.invalid({
       'public_port': ['A public port is required when the database is public.'],
     });
+  }
+  final server = c.store.serverOf(service);
+  final others = [
+    for (final row in c.store.databases)
+      if (c.store.serverOf(row) == server) row,
+    for (final row in c.store.services)
+      if (c.store.serverOf(row) == server) ...subDatabases(row),
+  ];
+  if (public && others.any((row) => row != part && row['is_public'] == true && '${row['public_port']}' == '$port')) {
+    c.fail(400, 'Public port already used by another database.');
   }
   if (c.boolean('is_log_drain_enabled')) {
     throw ApiError.invalid({

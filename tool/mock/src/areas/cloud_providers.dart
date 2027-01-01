@@ -10,7 +10,11 @@ void registerCloudProviders(Api api) {
   _lists.forEach((provider, lists) {
     lists.forEach((name, rows) {
       api.get('/$provider/$name', (c) {
-        _token(c, provider, c.request.url.queryParameters);
+        final token = _token(c, provider, c.request.url.queryParameters);
+        // Hostinger tokens can be made without access to these.
+        if (const {'ssh-keys', 'post-install-scripts'}.contains(name) && '${token['name']}'.contains('limited')) {
+          c.fail(403, '${_labels[provider]} denied access to this list.');
+        }
         return rows;
       });
     });
@@ -180,6 +184,9 @@ const _lists = <String, Map<String, List<Row>>>{
         'memory': 4.0,
         'disk': 40,
         'architecture': 'x86',
+        'locations': [
+          {'id': 1, 'name': 'ex1', 'deprecation': null},
+        ],
         'prices': [
           {
             'location': 'ex1',
@@ -196,11 +203,39 @@ const _lists = <String, Map<String, List<Row>>>{
         'memory': 8.0,
         'disk': 80,
         'architecture': 'x86',
+        'locations': [
+          {'id': 1, 'name': 'ex1', 'deprecation': null},
+        ],
         'prices': [
           {
             'location': 'ex1',
             'price_hourly': {'net': '0.0110', 'gross': '0.0131'},
             'price_monthly': {'net': '6.8000', 'gross': '8.0920'},
+          },
+        ],
+      },
+      // Has a price in both places, but is sold out in the first.
+      {
+        'id': 24,
+        'name': 'large',
+        'description': 'Large',
+        'cores': 8,
+        'memory': 16.0,
+        'disk': 160,
+        'architecture': 'x86',
+        'locations': [
+          {'id': 2, 'name': 'ex2', 'deprecation': null},
+        ],
+        'prices': [
+          {
+            'location': 'ex1',
+            'price_hourly': {'net': '0.0220', 'gross': '0.0262'},
+            'price_monthly': {'net': '13.6000', 'gross': '16.1840'},
+          },
+          {
+            'location': 'ex2',
+            'price_hourly': {'net': '0.0220', 'gross': '0.0262'},
+            'price_monthly': {'net': '13.6000', 'gross': '16.1840'},
           },
         ],
       },

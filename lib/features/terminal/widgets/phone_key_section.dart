@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/app_lock.dart';
+import '../../../core/ssh/old_keys.dart';
 import '../../../core/ssh/phone_key.dart';
 import '../../../core/ssh/ssh_commands.dart';
 import '../../../ui/ui.dart';
@@ -14,10 +16,29 @@ class PhoneKeySection extends ConsumerWidget {
   const PhoneKeySection({super.key, required this.user});
   final String user;
 
+  Future<void> _replace(BuildContext context, WidgetRef ref) async {
+    final old = ref.read(oldKeysProvider.notifier);
+    final places = await old.placesOf();
+    if (!context.mounted) return;
+    final sure = await confirmAction(
+      context,
+      title: 'Make a new key?',
+      text: places.isEmpty
+          ? 'If you have already allowed the current key on a server, allow the new one there too.'
+          : 'Terminals and live usage stop until you allow the new key on: ${places.join(', ')}. '
+                'The old key stays on those servers until you remove it. Deckhand shows how.',
+      button: 'Make a new key',
+      danger: true,
+    );
+    if (sure == null || !await ref.read(appLockProvider.notifier).confirm('Make a new SSH key')) return;
+    if (context.mounted) await runAction(context, old.replace, done: 'New key made');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppSection(
     title: "This phone's key",
     subtitle: 'Made on this phone. The private half never leaves it.',
+    actions: [AppButton('Replace', onPressed: () => _replace(context, ref))],
     child: AsyncView(
       value: ref.watch(phonePublicKeyProvider),
       onRetry: () => ref.invalidate(phonePublicKeyProvider),

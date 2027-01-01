@@ -10,6 +10,7 @@ import '../data/part_fields.dart';
 import '../data/repository.dart';
 import '../data/service.dart';
 import '../widgets/domain_conflict.dart';
+import '../widgets/public_access.dart';
 import '../widgets/stack.dart';
 
 class PartDetailsTab extends ConsumerWidget {
@@ -59,17 +60,7 @@ class PartDetailsTab extends ConsumerWidget {
               onSave: save,
             ),
             if (part.isDatabase)
-              EditableSection(
-                title: 'Public access',
-                fields: publicFields,
-                values: {
-                  'is_public': part.isPublic,
-                  'public_port': json.integer('public_port'),
-                  'public_port_timeout': json.integer('public_port_timeout'),
-                },
-                onSave: save,
-                footer: _publicAddress(),
-              )
+              PartPublicAccess(part, service)
             else
               EditableSection(
                 title: 'Domains',
@@ -117,12 +108,5 @@ class PartDetailsTab extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  Widget? _publicAddress() {
-    final ip = service?.server?.str('ip'), port = part.json.integer('public_port');
-    // Coolify's own server goes by a name that only works inside Docker.
-    if (!part.isPublic || ip == null || port == null || ip == 'host.docker.internal') return null;
-    return DetailRow('Public address', '$ip:$port', copyable: true);
   }
 }

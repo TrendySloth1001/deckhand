@@ -22,20 +22,15 @@ class SettingsTab extends ConsumerWidget {
       ref.invalidate(databaseProvider(db.uuid));
     }
 
-    Widget section(
-      String title,
-      List<FieldSpec> fields, {
-      String? subtitle,
-      String savedText = _restartText,
-      bool canEdit = true,
-    }) => EditableSection(
-      title: title,
-      subtitle: subtitle,
-      fields: fields,
-      values: db.json,
-      savedText: savedText,
-      onSave: canEdit ? save : null,
-    );
+    Widget section(String title, List<FieldSpec> fields, {String? subtitle, String savedText = _restartText}) =>
+        EditableSection(
+          title: title,
+          subtitle: subtitle,
+          fields: fields,
+          values: db.json,
+          savedText: savedText,
+          onSave: save,
+        );
 
     final credentials = credentialFields(db);
     final config = db.engine.configField;
@@ -51,9 +46,7 @@ class SettingsTab extends ConsumerWidget {
         ),
       if (db.engine == DbEngine.sqlite) section('Database files', sqliteFields),
       if (db.engine == DbEngine.postgresql) section('Initialization', initializationFields(db)),
-      if (config != null)
-        // Without the current text, saving would silently replace it.
-        section('Configuration', configurationFields(db), canEdit: db.canRead(config)),
+      if (config != null) _Configuration(db, configurationFields(db).single, save),
       if (db.engine == DbEngine.postgresql) _InitScripts(db),
       section('Resource limits', limitFields),
       section('Health check', healthFields),
@@ -85,6 +78,41 @@ class SettingsTab extends ConsumerWidget {
   }
 }
 
+/// The configuration file can hold a password, such as requirepass for Redis.
+class _Configuration extends ConsumerWidget {
+  const _Configuration(this.db, this.field, this.save);
+  final Database db;
+  final FieldSpec field;
+  final Future<void> Function(Map<String, Object?>) save;
+
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    final saved = db.json.str(field.key) != null;
+    if (saved && !await ref.read(appLockProvider.notifier).confirm('Edit the configuration')) return;
+    if (!context.mounted) return;
+    final ok = await showFormSheet(
+      context,
+      title: 'Edit configuration',
+      fields: [field],
+      initial: db.json,
+      onSave: save,
+    );
+    if (ok && context.mounted) toast(context, _restartText, tone: Tone.success);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AppSection(
+    title: 'Configuration',
+    padded: false,
+    actions: [
+      // Without the current text, saving would silently replace it.
+      if (db.canRead(field.key)) AppButton('Edit', icon: LucideIcons.pencil, onPressed: () => _edit(context, ref)),
+    ],
+    child: AppRows(
+      children: [DetailRow(field.label, db.json.str(field.key), secret: true, code: true, emptyText: field.emptyText)],
+    ),
+  );
+}
+
 class _InitScripts extends ConsumerWidget {
   const _InitScripts(this.db);
   final Database db;
@@ -96,7 +124,7 @@ class _InitScripts extends ConsumerWidget {
       context,
       builder: (_) => SheetBody(
         title: script.str('filename') ?? 'Script',
-        child: CodeView(script.str('content') ?? '', maxHeight: 420),
+        child: CodeView(script.str('content') ?? '', maxHeight: 420, secret: true),
       ),
     );
   }

@@ -27,7 +27,7 @@ class SecretCodeSection extends ConsumerWidget {
   final String savedText;
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
-    final name = 'Edit ${title.toLowerCase()}';
+    final name = 'Edit ${inSentence(title)}';
     if (!await ref.read(appLockProvider.notifier).confirm(name) || !context.mounted) return;
     final ok = await showFormSheet(context, title: name, fields: fields, initial: values, onSave: onSave!);
     if (ok && context.mounted) toast(context, savedText, tone: Tone.success);

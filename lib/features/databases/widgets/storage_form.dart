@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/json.dart';
+import '../../../core/auth/app_lock.dart';
 import '../../../ui/ui.dart';
 import '../data/storages.dart';
 
@@ -9,6 +11,10 @@ const _login = 'login', _byKey = 'key', _byPassword = 'password';
 /// Opens the form for a new storage, or for [storage] when it is given. Returns its uuid once saved.
 Future<String?> editStorage(BuildContext context, WidgetRef ref, StorageType type, {BackupStorage? storage}) async {
   final repository = ref.read(storageRepositoryProvider);
+  // The form opens with the saved login in it.
+  if (['key', 'secret'].any((k) => storage?.json.str(k)?.isNotEmpty ?? false)) {
+    if (!await ref.read(appLockProvider.notifier).confirm('Edit ${storage!.name}') || !context.mounted) return null;
+  }
   var keys = const <({String uuid, String name})>[];
   if (type == StorageType.sftp) {
     final ok = await runAction(context, () async => keys = await repository.loginKeys());
@@ -47,13 +53,15 @@ List<FieldSpec> storageFields(
   List<({String uuid, String name})> keys = const [],
 }) {
   final isNew = storage == null, s3 = type == StorageType.s3, sftp = type == StorageType.sftp;
+  // Coolify forgets the password when a private key is chosen, so there is none to keep.
+  final noPassword = sftp && storage?.json['private_key_uuid'] != null;
   FieldSpec secret(String key, String label, {bool Function(Map<String, Object?>)? visibleWhen}) => FieldSpec(
     key,
     label,
     kind: FieldKind.secret,
-    required: isNew,
+    required: isNew || noPassword,
     emptyText: storage != null && !storage.json.containsKey(key) ? "Hidden. Your token can't read secrets." : 'Not set',
-    hint: isNew ? null : 'Leave empty to keep the saved one',
+    hint: isNew || noPassword ? null : 'Leave empty to keep the saved one',
     visibleWhen: visibleWhen,
   );
   return [
@@ -100,7 +108,8 @@ List<FieldSpec> storageFields(
       FieldSpec(
         'key',
         'Username',
-        required: isNew,
+        required: isNew || storage.json.containsKey('key'),
+        hint: isNew || storage.json.containsKey('key') ? null : 'Leave empty to keep the saved one',
         emptyText: storage != null && !storage.json.containsKey('key')
             ? "Hidden. Your token can't read it."
             : 'Not set',

@@ -258,6 +258,8 @@ Object? _update(Ctx c) {
     settings['is_build_server'] = role == 'build';
   }
   for (final field in _advanced.keys) {
+    // The server that Coolify runs on takes these from Coolify's own settings, and nobody is told.
+    if (field.startsWith('public_') && server['ip'] == 'host.docker.internal') continue;
     final clearable = field == 'wildcard_domain' || field.startsWith('public_');
     if (c.has(field) && (clearable || c.body[field] != null)) {
       settings[field] = c.body[field];
@@ -284,7 +286,15 @@ Object? _delete(Ctx c) {
   final removeKey = flag('remove_ssh_key');
   flag('remove_resources_from_server', fallback: true);
   final resources = resourcesOfServer(c.store, server);
-  if (resources.isNotEmpty && !force) {
+  final transfer = server['_transfer'];
+  if (transfer is Map && transfer['status'] == 'transferred') {
+    if (fromProvider || removeKey) {
+      c.fail(
+        422,
+        'This server is managed by another Coolify instance. Delete its cloud server or SSH key from that instance.',
+      );
+    }
+  } else if (resources.isNotEmpty && !force) {
     c.fail(
       400,
       'Server has resources. Use ?force=true to delete all resources and the server, or delete resources manually first.',

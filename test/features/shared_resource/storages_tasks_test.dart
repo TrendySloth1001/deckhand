@@ -59,21 +59,18 @@ void main() {
     expect((await runs())['total'], 7);
 
     await t.press('Replace');
-    await t.press('Save');
-    expect(find.text('Schedule is needed.'), findsOneWidget);
-    await t.type('Schedule', 'weekly');
+    await t.pick('How often', 'Every Sunday at 00:00');
     await t.toggle('Save to S3 storage');
     await t.press('Save');
     expect(find.text('Choose at least one S3 storage.'), findsOneWidget);
     await t.toggle('Save to S3 storage');
     await t.press('Save');
-    expect(find.text('weekly'), findsOneWidget, reason: 'what was saved is shown');
+    expect(find.text('Every Sunday at 00:00'), findsOneWidget, reason: 'what was saved is shown');
 
     await t.press('Delete schedule');
     await t.agree('$shop-uploads');
     expect(find.text('No backups'), findsOneWidget);
     await t.press('Set up');
-    await t.type('Schedule', 'daily');
     await t.press('Save');
     expect(find.text('No backups yet'), findsOneWidget);
   });
@@ -86,12 +83,15 @@ void main() {
     await t.press('Add');
     await t.type('Name', 'Ping');
     await t.type('Command', 'echo hi');
-    await t.type('Schedule', 'sometimes');
+    await t.pick('How often', 'Another time');
+    await t.type('Cron expression', 'sometimes');
     await t.press('Add');
     expect(find.textContaining('Invalid cron'), findsOneWidget);
-    await t.type('Schedule', 'hourly');
+    await t.pick('How often', 'Every hour');
     await t.press('Add');
     expect((await task('Ping'))!['command'], 'echo hi');
+    expect((await task('Ping'))!['frequency'], 'hourly');
+    expect(find.text('Every hour'), findsWidgets, reason: 'the list says it in words');
 
     await t.tapText('Clear expired carts');
     await t.press('Edit');

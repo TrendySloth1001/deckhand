@@ -17,6 +17,7 @@ List<Widget> buildSettings(AppInfo app) => [
     SettingsCard(
       app,
       title: 'Dockerfile',
+      private: true,
       subtitle: app.hasDockerfile ? null : 'Only used when the application was made from a pasted Dockerfile.',
       fields: [
         FieldSpec(
@@ -32,7 +33,8 @@ List<Widget> buildSettings(AppInfo app) => [
     SettingsCard(
       app,
       title: 'Compose file',
-      subtitle: 'Change it in the Git repository.',
+      private: true,
+      subtitle: 'Can contain passwords. Change it in the Git repository.',
       fields: const [
         FieldSpec(
           'docker_compose_raw',

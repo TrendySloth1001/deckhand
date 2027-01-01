@@ -1,7 +1,9 @@
 import 'package:dartssh2/dartssh2.dart';
+import 'package:deckhand/core/api/providers.dart';
 import 'package:deckhand/core/router.dart';
 import 'package:deckhand/features/servers/data/cloud.dart';
 import 'package:deckhand/features/servers/data/keygen.dart';
+import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 
 import 'support.dart';
@@ -86,6 +88,67 @@ void main() {
     textScale: 2,
   );
 
+  appTest('a size that is sold out in a place is not offered there', '/servers/new/hetzner', (tester, app) async {
+    await tester.go(app, '/servers/new/hetzner');
+    for (final (place, offered) in [('Exampletown, XX', false), ('Sampleville, YY', true)]) {
+      await tester.hit(find.byWidgetPredicate((w) => w is AppSelect && w.label == 'Location'));
+      await tester.hit(place);
+      await tester.hit(find.byWidgetPredicate((w) => w is AppSelect && w.label == 'Server type'));
+      expect(find.text('Large'), offered ? findsOneWidget : findsNothing, reason: place);
+      await tester.hit(offered ? 'Large' : 'Small');
+    }
+  });
+
+  test('a size without any place left is never offered', () {
+    const gone = CloudSize('x', 'X', places: {}), anywhere = CloudSize('y', 'Y');
+    expect((gone.isIn(null), gone.isIn('ex1')), (false, false));
+    expect((anywhere.isIn(null), anywhere.isIn('ex1')), (true, true));
+  });
+
+  appTest(
+    'a Hostinger token without access to keys and scripts still creates a server, and backups are named as extra',
+    Routes.servers,
+    (tester, app) async {
+      await tester.runAsync(
+        () => app
+            .read(apiProvider)
+            .post('/cloud-tokens', body: {'provider': 'hostinger', 'name': 'limited', 'token': 'FAKE'}),
+      );
+      await tester.go(app, '/servers/new/hostinger');
+      await tester.hit(find.byWidgetPredicate((w) => w is AppSelect && w.label == 'Hostinger token'));
+      await tester.hit('limited');
+      await tester.hit('Advanced options');
+      expect(find.textContaining('Could not be read with this token'), findsNWidgets(2));
+      await tester.hit('Enable weekly Hostinger backups');
+      for (final option in ['Exampletown, XX', 'VPS 2, billed monthly', 'Ubuntu 24.04 LTS', 'apps-main key']) {
+        await tester.hit(find.text('Choose').first);
+        await tester.hit(option);
+      }
+      expect(find.text('plus weekly backups, which cost extra'), findsOneWidget);
+      await tester.hit('Create server');
+      expect(find.textContaining('a month, plus weekly backups, which cost extra'), findsOneWidget);
+      await tester.hit('Create server');
+      expect(await tester.askList(app, '/servers'), hasLength(3));
+    },
+  );
+
+  appTest('a saved script is filled in only after the phone lock', '/servers/new/hetzner', (tester, app) async {
+    await tester.go(app, '/servers/new/hetzner');
+    final lock = watchLock(app)..allow = false;
+    await tester.hit('Advanced options');
+    Future<String> pick() async {
+      await tester.hit(find.byWidgetPredicate((w) => w is AppSelect && w.label == 'Saved cloud-init script'));
+      await tester.hit('Basic setup');
+      final field = find.byWidgetPredicate((w) => w is AppTextField && w.label == 'Cloud-init script');
+      return tester.widget<AppTextField>(field).controller!.text;
+    }
+
+    expect(await pick(), isEmpty);
+    lock.allow = true;
+    expect(await pick(), isNotEmpty);
+    expect(lock.asked, 2);
+  });
+
   appTest('generates a private key and deletes an unused one', Routes.settings('private-keys'), (tester, app) async {
     await tester.hit(find.byTooltip('New private key'));
     await tester.hit('Generate a key');
@@ -95,7 +158,7 @@ void main() {
     expect(keys.last['name'], 'phone key');
     expect('${keys.last['private_key']}', startsWith('-----BEGIN OPENSSH PRIVATE KEY-----'));
     expect(find.text('Public key'), findsOneWidget);
-    await tester.hit('Delete');
+    await tester.hit('Delete private key');
     await tester.fill('phone key', 'phone key');
     await tester.hit('Delete');
     expect((await tester.askList(app, '/security/keys')).map((k) => k['name']), isNot(contains('phone key')));
@@ -112,7 +175,7 @@ void main() {
       await tester.fill('Name *', 'renamed key');
       await tester.hit('Save');
       expect(find.text('renamed key'), findsWidgets);
-      await tester.hit('Delete');
+      await tester.hit('Delete private key');
       await tester.fill('renamed key', 'renamed key');
       await tester.hit('Delete');
       expect(find.text('Private Key is in use and cannot be deleted.'), findsOneWidget);
@@ -154,7 +217,7 @@ void main() {
     final all = await tester.askList(app, '/destinations');
     expect(all, hasLength(3));
     await tester.hit('${all.last['name']}');
-    await tester.hit('Delete');
+    await tester.hit('Delete destination');
     await tester.fill('${all.last['name']}', '${all.last['name']}');
     await tester.hit('Delete');
     expect(await tester.askList(app, '/destinations'), hasLength(2));

@@ -23,12 +23,11 @@ class ServerSummary {
     final settings = j.object('settings') ?? const {};
     final reachable = j.boolean('is_reachable') ?? settings.boolean('is_reachable');
     final usable = j.boolean('is_usable') ?? settings.boolean('is_usable');
-    // The same words as the dashboard on the website.
+    // The same words as the list of servers.
     final (label, tone) = switch ((reachable, usable)) {
       _ when settings.boolean('force_disabled') == true => ('Disabled', Tone.error),
-      (false, false) => ('Unavailable', Tone.error),
-      (false, _) => ('Unreachable', Tone.error),
-      (_, false) => ('Not ready', Tone.warning),
+      (false, _) => ('Not reachable', Tone.error),
+      (_, false) => ('Not usable', Tone.warning),
       (null, null) => ('Unknown', Tone.neutral),
       _ => ('Ready', Tone.success),
     };

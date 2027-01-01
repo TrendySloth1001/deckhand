@@ -28,7 +28,12 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   String _status = 'all';
   String _app = 'all';
 
+  /// Why the history of the chosen application is missing.
+  Object? _appError;
+  bool _appLoading = false;
+
   Future<void> _refresh() async {
+    setState(() => _appError = null);
     ref.invalidate(runningDeploymentsProvider);
     ref.invalidate(deploymentHistoryProvider);
     try {
@@ -39,14 +44,38 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   }
 
   Future<void> _pickApp(String app) async {
-    setState(() => _app = app);
-    if (app != 'all') await runAction(context, () => ref.read(deploymentHistoryProvider.notifier).ensureApp(app));
+    setState(() {
+      _app = app;
+      _appError = null;
+    });
+    await _ensureApp();
+  }
+
+  /// The history starts with the applications that changed last. Reads the chosen one if it isn't there,
+  /// also after the history itself was loaded again.
+  Future<void> _ensureApp() async {
+    final app = _app, history = ref.read(deploymentHistoryProvider);
+    if (app == 'all' || _appLoading || _appError != null) return;
+    if (history.isLoading || (history.value?.loaded.containsKey(app) ?? true)) return;
+    _appLoading = true;
+    Object? problem;
+    try {
+      await ref.read(deploymentHistoryProvider.notifier).ensureApp(app);
+    } catch (e) {
+      problem = e;
+    }
+    _appLoading = false;
+    if (!mounted) return;
+    if (_app == app && problem != null) return setState(() => _appError = problem);
+    // Another application was chosen, or the history was replaced, while this was loading.
+    await _ensureApp();
   }
 
   @override
   Widget build(BuildContext context) {
     final running = ref.watch(runningDeploymentsProvider);
     final history = ref.watch(deploymentHistoryProvider);
+    ref.listen(deploymentHistoryProvider, (_, _) => _ensureApp());
     return AppPage(
       title: 'Activity',
       onRefresh: _refresh,
@@ -101,7 +130,10 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
 
   Widget _history(HistoryState h) {
     final app = _app == 'all' ? null : _app;
-    if (app != null && !h.loaded.containsKey(app)) return const SkeletonList();
+    if (app != null && !h.loaded.containsKey(app)) {
+      if (_appError == null) return const SkeletonList();
+      return ErrorState(_appError!, onRetry: () => _pickApp(app));
+    }
     final list = [
       for (final d in h.finished(app: app))
         if (_status == 'all' || d.status == _status) d,

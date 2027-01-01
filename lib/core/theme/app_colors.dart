@@ -94,7 +94,9 @@ class AppColors extends ThemeExtension<AppColors> {
     final app = dark ? (black ? Colors.black : tint(const Color(0xFF0A0A0A))) : Colors.white;
     final card = dark ? tint(Color(black ? 0xFF0B0B0B : 0xFF121212)) : tint(const Color(0xFFFAFAFA));
     final well = dark ? tint(Color(black ? 0xFF050505 : 0xFF0D0D0D)) : Colors.white;
-    final bright = dark ? Color.lerp(accent, Colors.white, 0.10)! : accent;
+    // A little lighter in the dark, unless that makes white text on it too faint.
+    final lighter = dark ? Color.lerp(accent, Colors.white, 0.10)! : accent;
+    final bright = contrast(Colors.white, lighter) < 4.5 && contrast(Colors.white, accent) >= 4.5 ? accent : lighter;
     final raised = dark ? tint(const Color(0xFF1B1B1B)) : Colors.white;
     // The surface with the least contrast, so text that passes here passes everywhere.
     final hardest = dark ? raised : card;
@@ -113,7 +115,7 @@ class AppColors extends ThemeExtension<AppColors> {
       fgDim: dark ? const Color(0xFFB8B8B8) : const Color(0xFF474747),
       fgFaint: dark ? const Color(0xFF8F8F8F) : const Color(0xFF6B6B6B),
       accent: bright,
-      onAccent: contrast(Colors.white, bright) >= 3.2 ? Colors.white : Colors.black,
+      onAccent: contrast(Colors.white, bright) >= 4.5 ? Colors.white : Colors.black,
       accentDepth: Color.lerp(bright, Colors.black, 0.35)!,
       accentText: readableOn(accent, hardest),
       accentTint: accent.withValues(alpha: dark ? 0.16 : 0.07),
@@ -220,6 +222,9 @@ class AppText {
 extension AppThemeContext on BuildContext {
   AppColors get c => Theme.of(this).extension<AppColors>()!;
   AppText get t => AppText(c);
+
+  /// True when the phone's letters are set so large that things side by side no longer fit.
+  bool get largeText => MediaQuery.textScalerOf(this).scale(14) / 14 > 1.4;
 }
 
 /// Shared measurements.

@@ -1,6 +1,9 @@
 import 'package:deckhand/core/api/json.dart';
 import 'package:deckhand/core/api/providers.dart';
+import 'package:deckhand/core/auth/app_lock.dart';
 import 'package:deckhand/core/router.dart';
+import 'package:deckhand/core/storage/prefs.dart';
+import 'package:deckhand/core/storage/secure_store.dart';
 import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,4 +106,29 @@ extension Drive on WidgetTester {
       if (find.bySemanticsLabel('Loading').evaluate().isEmpty) break;
     }
   }
+}
+
+/// The phone's lock in a test: counts how often it was asked, and can say no.
+class FakeAuth implements DeviceAuth {
+  int asked = 0;
+  bool allow = true;
+
+  @override
+  Future<bool> available() async => true;
+  @override
+  Future<bool> confirm(String reason) async {
+    asked++;
+    return allow;
+  }
+}
+
+/// Puts a [FakeAuth] in the open app.
+FakeAuth watchLock(ProviderContainer app) {
+  final auth = FakeAuth();
+  app.updateOverrides([
+    prefsProvider.overrideWithValue(app.read(prefsProvider)),
+    secureStoreProvider.overrideWithValue(app.read(secureStoreProvider)),
+    deviceAuthProvider.overrideWithValue(auth),
+  ]);
+  return auth;
 }

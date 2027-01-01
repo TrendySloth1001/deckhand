@@ -54,14 +54,14 @@ void main() {
     expect(await servers(), 1);
   });
 
-  appTest('a DNS record can be let go and made again', appPath('appstorefront', tab: 'dns'), (tester, t) async {
+  appTest('a DNS record can be given up and made again', appPath('appstorefront', tab: 'dns'), (tester, t) async {
     Future<int> records() async => [
       for (final h in (await t.ask((api) => api.getObject('/applications/${uid('appstorefront')}/dns')))['hostnames'])
         ...h['records'] as List,
     ].length;
     expect(await records(), 1);
-    await t.tapButton('Let go');
-    await t.tapButton('Let go');
+    await t.tapButton('Stop managing');
+    await t.tapButton('Stop managing');
     expect(await records(), 0);
     await t.tap(find.widgetWithText(AppButton, 'Create record').first);
     await t.tapButton('Create');
@@ -80,16 +80,84 @@ void main() {
     expect(dns['hostnames'][0]['records'], hasLength(1));
   });
 
-  appTest('findings can be filtered and opened', appPath('appcheckout', tab: 'security'), (tester, t) async {
+  appTest('the scan leads to the one list of vulnerabilities', appPath('appcheckout', tab: 'security'), (
+    tester,
+    t,
+  ) async {
     expect(find.text('Update now'), findsOneWidget);
-    await t.show(find.text('Any severity'));
-    await t.tapText('Any severity');
-    await t.tapText('Critical');
+    await t.tapText('Vulnerabilities');
     await t.show(find.text('EXAMPLE-2026-1001'));
-    expect(find.text('EXAMPLE-2026-1002'), findsNothing);
-    await t.tapText('EXAMPLE-2026-1001');
-    expect(find.text('Attackers are using this, according to CISA.'), findsOneWidget);
   });
+
+  appTest(
+    'deleting a live record, replacing one and removing a server ask who you are',
+    appPath('appstorefront', tab: 'dns'),
+    (tester, t) async {
+      Future<int> records(String app) async => [
+        for (final h in (await t.ask((api) => api.getObject('/applications/${uid(app)}/dns')))['hostnames'])
+          ...h['records'] as List,
+      ].length;
+      final stranger = Stranger();
+      t.answeredBy(stranger);
+      await t.tapButton('Stop managing');
+      await t.tapText('Also delete the record');
+      await t.tapButton('Stop managing');
+      expect(stranger.asked, ['Delete the DNS record']);
+      expect(await records('appstorefront'), 1);
+
+      await openAgain(t, appPath('appcheckout', tab: 'dns'));
+      await t.tapButton('Create record');
+      await t.tapButton('Create');
+      await t.tapButton('Replace');
+      expect(stranger.asked.last, 'Replace the DNS record');
+      expect(await records('appcheckout'), 0);
+      expect(find.text('The record was left as it is.'), findsOneWidget);
+      await t.tapButton('Cancel');
+
+      Future<List<dynamic>> servers() =>
+          t.ask((api) => api.getList('/applications/${uid('appstorefront')}/destinations'));
+      await openAgain(t, appPath('appstorefront', tab: 'servers'));
+      await t.tapButton('Add');
+      await t.tap(find.textContaining('Network ').last);
+      await t.tap(find.byIcon(LucideIcons.trash2));
+      final name = tester.widget<AppTextField>(find.byType(AppTextField).last).hint!;
+      await tester.enterText(find.byType(AppTextField).last, name);
+      await tester.pump();
+      await t.tapButton('Remove');
+      expect(stranger.asked.last, 'Remove $name');
+      expect(await servers(), hasLength(2));
+    },
+  );
+
+  appTest('editing the domains of a preview keeps their ports', '/applications/${uid('appstorefront')}/previews/41', (
+    tester,
+    t,
+  ) async {
+    expect(find.text('https://41.shop.example.com:3001'), findsOneWidget);
+    await t.edit('Domains');
+    await t.type('Domains', 'https://41.shop.example.com:3001\nhttps://other.example.com');
+    await t.tapButton('Save');
+    final now = (await previews(t, 'appstorefront')).first;
+    expect(now['domains'], 'https://41.shop.example.com,https://other.example.com');
+    expect(now['domain_port_overrides'], {'https://41.shop.example.com': 3001});
+  });
+
+  appTest(
+    'a Compose preview with a database service can be saved, and the other services keep their domains and ports',
+    '/applications/${uid('appreports')}/previews/7',
+    (tester, t) async {
+      expect(find.text('cache'), findsNothing);
+      await t.tapText('web');
+      await t.type('Domains', 'https://seven.example.com:3000');
+      await t.tapButton('Save');
+      final now = (await previews(t, 'appreports')).single;
+      expect(now['domains'], 'https://seven.example.com,https://mail.7.reports.example.com');
+      expect(now['domain_port_overrides'], {
+        'https://seven.example.com': 3000,
+        'https://mail.7.reports.example.com': 8025,
+      });
+    },
+  );
 
   appTest('scanning that is off for the server is explained', appPath('appguides', tab: 'security'), (tester, t) async {
     expect(find.textContaining('Image scanning is off for'), findsOneWidget);

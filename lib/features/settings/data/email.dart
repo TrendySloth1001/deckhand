@@ -27,11 +27,16 @@ Map<String, Object?> emailValues(Json j) => {
 
 /// Turns the form's changes into what the API takes, and checks what depends on another field.
 Map<String, Object?> emailChanges(Json saved, Map<String, Object?> changes) {
-  final after = {...emailValues(saved), ...changes};
-  if (after[_provider] == 'smtp' &&
-      after['use_instance_email_settings'] != true &&
-      after.str('smtp_username') != null) {
-    requireFilled(saved, changes, {'smtp_password': 'Password'});
+  final before = emailValues(saved), after = {...before, ...changes};
+  // What really sends: a team that borrows the system-wide settings doesn't use its own provider.
+  Object? sender(Map<String, Object?> v) => v['use_instance_email_settings'] == true ? null : v[_provider];
+  final turningOn = sender(before) != sender(after);
+  if (sender(after) == 'smtp' && after.str('smtp_username') != null) {
+    final newLogin = before.str('smtp_username') == null;
+    requireFilled(saved, changes, {'smtp_password': 'Password'}, turningOn: turningOn || newLogin);
+  }
+  if (sender(after) == 'resend') {
+    requireFilled(saved, changes, {'resend_api_key': 'Resend API key'}, turningOn: turningOn);
   }
   final provider = changes[_provider];
   return {
@@ -100,6 +105,7 @@ List<FieldSpec> emailFields(Json j, {required bool team}) {
       'Timeout',
       kind: FieldKind.number,
       help: 'Longest time to deliver an email, in seconds.',
+      display: (v) => v == null ? '' : '$v ${v == 1 ? 'second' : 'seconds'}',
       visibleWhen: smtp,
     ),
     FieldSpec(

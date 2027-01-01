@@ -114,6 +114,14 @@ class DetailRow extends ConsumerStatefulWidget {
 
 class _DetailRowState extends ConsumerState<DetailRow> {
   bool _shown = false;
+  final _help = GlobalKey<TooltipState>();
+
+  @override
+  void didUpdateWidget(DetailRow old) {
+    super.didUpdateWidget(old);
+    // Rows above it came or went, so this is another field now, and nobody asked to see that one.
+    if (old.label != widget.label) _shown = false;
+  }
 
   Future<bool> _allowed() => ref.read(appLockProvider.notifier).confirm('Show ${widget.label.toLowerCase()}');
 
@@ -130,30 +138,49 @@ class _DetailRowState extends ConsumerState<DetailRow> {
     } else if (hidden) {
       value = Text('••••••••', semanticsLabel: 'Hidden', style: t.code);
     } else if (widget.code) {
-      value = Padding(padding: const EdgeInsets.only(top: 4), child: CodeView(widget.value!, maxHeight: 180));
+      value = Padding(padding: const EdgeInsets.only(top: 4), child: CodeView(widget.value!, maxHeight: 180, secret: widget.secret));
     } else {
       value = Text(widget.value!, style: widget.secret || widget.copyable ? t.code.copyWith(fontSize: 13) : t.body);
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 9, 4, 9),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Flexible(child: Text(widget.label, style: t.caption)),
-              if (widget.help != null)
-                Tooltip(
-                  message: widget.help!,
-                  triggerMode: TooltipTriggerMode.tap,
-                  showDuration: const Duration(seconds: 6),
-                  margin: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), child: Icon(LucideIcons.info, size: 12, color: c.fgFaint, semanticLabel: 'About ${widget.label}')),
-                ),
-            ]),
-            const SizedBox(height: 1),
-            value,
+    // Read out as one item, with the help as a button of its own.
+    Widget words = Semantics(
+      container: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 9, 0, 9),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: Text(widget.label, style: t.caption)),
+            if (widget.help != null)
+              Semantics(
+                container: true,
+                button: true,
+                label: 'About ${widget.label}',
+                tooltip: widget.help,
+                onTap: () => _help.currentState?.ensureTooltipVisible(),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), child: Icon(LucideIcons.info, size: 12, color: c.fgFaint)),
+              ),
           ]),
-        ),
+          const SizedBox(height: 1),
+          value,
+        ]),
+      ),
+    );
+    if (widget.help != null) {
+      // The icon is too small to hit, so a tap anywhere on the words shows the help.
+      words = Tooltip(
+        key: _help,
+        message: widget.help!,
+        triggerMode: TooltipTriggerMode.tap,
+        showDuration: const Duration(seconds: 6),
+        margin: const EdgeInsets.symmetric(horizontal: 24),
+        excludeFromSemantics: true,
+        child: SizedBox(width: double.infinity, child: words),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Row(children: [
+        Expanded(child: words),
         if (widget.secret && has)
           AppIconButton(_shown ? LucideIcons.eyeOff : LucideIcons.eye, size: 16, label: _shown ? 'Hide ${widget.label}' : 'Show ${widget.label}', onPressed: () async {
             if (_shown || await _allowed()) {

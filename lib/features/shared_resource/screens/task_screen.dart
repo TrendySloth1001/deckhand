@@ -2,12 +2,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/app_lock.dart';
 import '../../../core/format/format.dart';
 import '../../../ui/ui.dart';
 import '../data/tasks.dart';
 import '../resource_ref.dart';
 import '../widgets/common.dart';
 import '../widgets/runs_pager.dart';
+import '../widgets/schedule_field.dart';
 import '../widgets/task_fields.dart';
 
 class TaskScreen extends ConsumerStatefulWidget {
@@ -25,8 +27,11 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
   void _reload() => ref.invalidate(tasksProvider(widget.resource));
 
-  Future<void> _run() async {
+  Future<bool> _confirm(String reason) => ref.read(appLockProvider.notifier).confirm(reason);
+
+  Future<void> _run(ScheduledTask t) async {
     final repository = ref.read(taskRepositoryProvider);
+    if (!await _confirm('Run ${t.name}') || !mounted) return;
     if (!await runAction(context, () => repository.run(_key), done: 'Task started') || !mounted) return;
     setState(() => _page = 1);
     // Coolify writes the run down when its worker picks it up, a moment later.
@@ -36,11 +41,25 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
   Future<void> _toggle(ScheduledTask t) async {
     final repository = ref.read(taskRepositoryProvider);
+    // Turned on, its command runs again by itself.
+    if (!t.enabled && (!await _confirm('Turn on ${t.name}') || !mounted)) return;
     await runAction(
       context,
       () => repository.update(_key, {'enabled': !t.enabled}),
       done: t.enabled ? 'Turned off' : 'Turned on',
     );
+    if (mounted) _reload();
+  }
+
+  Future<void> _save(ScheduledTask t, Map<String, Object?> values) async {
+    final changes = withSchedule(values, current: t.frequency);
+    if (changes.isEmpty) return;
+    final repository = ref.read(taskRepositoryProvider);
+    if (changes.keys.any(const {'command', 'container', 'use_shell'}.contains) &&
+        !await _confirm('Change what ${t.name} runs')) {
+      throw const FormatException('Not saved.');
+    }
+    await repository.update(_key, changes);
     if (mounted) _reload();
   }
 
@@ -79,7 +98,7 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
           : ActionBar(
               buttons: [
                 AppButton(task.enabled ? 'Turn off' : 'Turn on', expand: true, onPressed: () => _toggle(task)),
-                AppButton('Run now', expand: true, kind: ButtonKind.primary, onPressed: _run),
+                AppButton('Run now', expand: true, kind: ButtonKind.primary, onPressed: () => _run(task)),
               ],
             ),
       children: [
@@ -94,11 +113,8 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
                   EditableSection(
                     title: 'Configuration',
                     fields: taskFields(widget.resource, task: task),
-                    values: task.values,
-                    onSave: (v) async {
-                      await ref.read(taskRepositoryProvider).update(_key, v);
-                      _reload();
-                    },
+                    values: {...task.values, ...timeValues(task.frequency)},
+                    onSave: (v) => _save(task, v),
                   ),
                   _runs(),
                   DangerZone(
@@ -129,12 +145,14 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
               for (final r in runs.skip((_page - 1) * _pageSize).take(_pageSize))
                 AppRow(
                   title: dateTime(r.startedAt),
-                  subtitle: Text(
-                    [
-                      if (r.took != null) duration(r.took),
-                      if (r.retries > 0) count(r.retries, 'retry', 'retries'),
-                    ].join(' · '),
-                  ),
+                  subtitle: r.took == null && r.retries == 0
+                      ? null
+                      : Text(
+                          [
+                            if (r.took != null) duration(r.took),
+                            if (r.retries > 0) count(r.retries, 'retry', 'retries'),
+                          ].join(' · '),
+                        ),
                   trailing: StatusBadge(r.status, small: true),
                   onTap: () => _open(r),
                 ),
@@ -146,23 +164,27 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
     ),
   );
 
-  Future<void> _open(TaskRun r) => showAppSheet<void>(
-    context,
-    builder: (_) => SheetBody(
-      title: dateTime(r.startedAt),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: Gap.m,
-        children: [
-          StatusBadge(r.status),
-          if (r.messageHidden)
-            Text('The output is hidden. Reading it needs the read:sensitive permission.', style: context.t.dim)
-          else if (r.message == null)
-            Text(r.status.changing ? 'No output yet.' : 'The command printed nothing.', style: context.t.dim)
-          else
-            CodeView(r.message!),
-        ],
+  Future<void> _open(TaskRun r) async {
+    // A command can print passwords, for example every variable of the container.
+    if (r.message != null && (!await _confirm('Show what the task printed') || !mounted)) return;
+    await showAppSheet<void>(
+      context,
+      builder: (_) => SheetBody(
+        title: dateTime(r.startedAt),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: Gap.m,
+          children: [
+            StatusBadge(r.status),
+            if (r.messageHidden)
+              Text('The output is hidden. Reading it needs the read:sensitive permission.', style: context.t.dim)
+            else if (r.message == null)
+              Text(r.status.changing ? 'No output yet.' : 'The command printed nothing.', style: context.t.dim)
+            else
+              CodeView(r.message!, secret: true),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

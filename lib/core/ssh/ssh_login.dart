@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'old_keys.dart';
 import 'phone_key.dart';
 import 'ssh.dart';
 import 'ssh_commands.dart';
@@ -20,6 +21,13 @@ class SshLogin {
     if (setup == null) throw notSetUp;
     await _run('true');
     await _ref.read(sshSetupProvider(_serverUuid).notifier).markWorking(setup);
+    // Signed out and back in: this server is in use again, so it isn't one to clean up.
+    await _dropOld(setup);
+  }
+
+  Future<void> _dropOld(SshSetup? setup) async {
+    final key = await _ref.read(phoneKeysProvider).load();
+    if (key != null && setup != null) await _ref.read(oldKeysProvider.notifier).drop(key.publicKey, setup.place);
   }
 
   Future<void> removeKeyFromServer() async {
@@ -29,6 +37,7 @@ class SshLogin {
     if (r.exitCode != 0) {
       throw const SshException(SshErrorKind.refused, "The server didn't let Deckhand remove the key. Nothing changed.");
     }
+    await _dropOld(await _ref.read(sshSetupProvider(_serverUuid).future));
   }
 
   Future<SshResult> _run(String command) async {

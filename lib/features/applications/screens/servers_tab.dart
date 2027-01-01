@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/app_lock.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
 import '../data/application.dart';
@@ -48,7 +49,9 @@ class ServersTab extends ConsumerWidget {
       danger: true,
       typeToConfirm: s.server,
     );
-    if (ok == null || !context.mounted) return;
+    if (ok == null || !await ref.read(appLockProvider.notifier).confirm('Remove ${s.server}') || !context.mounted) {
+      return;
+    }
     final done = await runAction(
       context,
       () => repo.removeDestination(app.uuid, s.destinationUuid),

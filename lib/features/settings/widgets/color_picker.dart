@@ -11,19 +11,7 @@ Color? colorFromHex(String text) {
   return RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(digits) ? Color(0xFF000000 | int.parse(digits, radix: 16)) : null;
 }
 
-/// Opens the picker. [onPicked] is called each time a colour is chosen, so the app changes behind it.
-Future<void> showColorPicker(BuildContext context, {required Color color, required ValueChanged<Color> onPicked}) =>
-    showAppSheet<void>(
-      context,
-      builder: (sheet) => SheetBody(
-        title: 'Custom colour',
-        buttons: [
-          AppButton('Done', kind: ButtonKind.primary, expand: true, onPressed: () => Navigator.of(sheet).pop()),
-        ],
-        child: ColorPicker(color: color, onPicked: onPicked),
-      ),
-    );
-
+/// Three sliders and a hex field. [onPicked] is called each time a colour is chosen.
 class ColorPicker extends StatefulWidget {
   const ColorPicker({super.key, required this.color, required this.onPicked});
   final Color color;

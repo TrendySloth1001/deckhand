@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:deckhand/core/router.dart';
+import 'package:deckhand/features/databases/widgets/database_actions.dart';
 import 'package:deckhand/features/shared_resource/shared_resource.dart';
+import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -121,6 +125,47 @@ void main() {
     expect(after['limits_memory'], '3g');
     expect(after['postgres_conf'], 'max_connections = 50\n# é');
     expect(find.text('3g'), findsOneWidget);
+  });
+
+  appTest('the health check is saved', (tester) async {
+    final mock = await startMock(tester);
+    await open(tester, mock, Routes.database(_postgres, tab: 'settings'));
+    await tap(tester, editOf('Health check'));
+    await type(tester, 'Interval', '30');
+    await tap(tester, button('Save'));
+    expect((await call(tester, mock, '/databases/$_postgres'))['health_check_interval'], 30);
+  });
+
+  appTest('a configuration file is shown and edited only after the phone confirms', (tester) async {
+    final mock = await startMock(tester);
+    await call(
+      tester,
+      mock,
+      '/databases/$_redis',
+      method: 'PATCH',
+      body: {'redis_conf': base64.encode(utf8.encode('requirepass FAKE-in-file'))},
+    );
+    final lock = watchLock(await open(tester, mock, Routes.database(_redis, tab: 'settings')))..allow = false;
+    expect(find.textContaining('FAKE-in-file'), findsNothing);
+    await tap(tester, find.byTooltip('Show Custom configuration'));
+    await tap(tester, editOf('Configuration'));
+    expect(lock.asked, 2);
+    expect(find.textContaining('FAKE-in-file'), findsNothing);
+    lock.allow = true;
+    await tap(tester, find.byTooltip('Show Custom configuration'));
+    expect(find.textContaining('FAKE-in-file'), findsOneWidget);
+  });
+
+  appTest('the header says where it is, and the pinned buttons have only words', (tester) async {
+    final mock = await startMock(tester);
+    await open(tester, mock, Routes.database(_postgres));
+    final header = find.byType(DatabaseStatusLine);
+    expect(find.descendant(of: header, matching: find.textContaining(' / ')), findsOneWidget);
+    final bar = tester.widget<ActionBar>(find.byType(ActionBar));
+    expect(
+      [for (final b in bar.buttons) (b.label, b.icon, b.kind)],
+      [('Restart', null, ButtonKind.normal), ('Stop', null, ButtonKind.danger)],
+    );
   });
 
   appTest('changing a password warns first', (tester) async {

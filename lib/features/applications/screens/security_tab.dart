@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,8 +8,6 @@ import '../../../ui/ui.dart';
 import '../data/application.dart';
 import '../data/repository.dart';
 import '../data/security.dart';
-import '../widgets/finding_row.dart';
-import '../widgets/pager.dart';
 import '../widgets/settings_card.dart';
 
 /// What the image scanner found.
@@ -21,13 +17,13 @@ class SecurityTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final q = (uuid: app.uuid, state: '', severity: '', search: '', page: 1);
+    final provider = appSecurityProvider(app.uuid);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AsyncView(
-          value: ref.watch(appSecurityProvider(q)),
-          onRetry: () => ref.invalidate(appSecurityProvider(q)),
+          value: ref.watch(provider),
+          onRetry: () => ref.invalidate(provider),
           data: (s) => s.offReason != null
               ? _off(context, ref, s.offReason!)
               : s.summary == null
@@ -36,14 +32,7 @@ class SecurityTab extends ConsumerWidget {
                   title: 'Not scanned yet',
                   text: 'The next deployment scans the image.',
                 )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _Summary(s),
-                    const SizedBox(height: Gap.m),
-                    _Findings(app.uuid),
-                  ],
-                ),
+              : _Summary(app, s),
         ),
         const SizedBox(height: Gap.m),
         SettingsCard(
@@ -82,7 +71,8 @@ class SecurityTab extends ConsumerWidget {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary(this.security);
+  const _Summary(this.app, this.security);
+  final AppInfo app;
   final AppSecurity security;
 
   @override
@@ -113,100 +103,10 @@ class _Summary extends StatelessWidget {
               '${i.ref}${i.truncated ? '\nToo many results: only a part is shown.' : ''}',
               copyable: !i.truncated,
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Findings extends ConsumerStatefulWidget {
-  const _Findings(this.uuid);
-  final String uuid;
-  @override
-  ConsumerState<_Findings> createState() => _FindingsState();
-}
-
-class _FindingsState extends ConsumerState<_Findings> {
-  String _state = '', _severity = '', _search = '';
-  int _page = 0;
-  Timer? _typing;
-
-  @override
-  void dispose() {
-    _typing?.cancel();
-    super.dispose();
-  }
-
-  void _set(VoidCallback change) => setState(() {
-    change();
-    _page = 0;
-  });
-
-  static const _states = <Option<String>>[
-    Option('', 'Any state'),
-    Option('fixed', 'Fix available'),
-    Option('no_fix', 'No fix yet'),
-    Option('ignored', 'Ignored'),
-  ];
-  static const _severities = <Option<String>>[
-    Option('', 'Any severity'),
-    Option('critical', 'Critical'),
-    Option('high', 'High'),
-    Option('medium', 'Medium'),
-    Option('low', 'Low'),
-    Option('unknown', 'Unknown'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final q = (uuid: widget.uuid, state: _state, severity: _severity, search: _search, page: _page + 1);
-    return AppSection(
-      title: 'Findings',
-      padded: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(Gap.s),
-            child: AppGrid(
-              minWidth: 220,
-              gap: Gap.s,
-              children: [
-                SearchField(
-                  hint: 'ID or package',
-                  onChanged: (v) {
-                    _typing?.cancel();
-                    _typing = Timer(const Duration(milliseconds: 350), () {
-                      if (mounted) _set(() => _search = v.trim());
-                    });
-                  },
-                ),
-                AppSelect(label: null, options: _states, value: _state, onChanged: (v) => _set(() => _state = v)),
-                AppSelect(
-                  label: null,
-                  options: _severities,
-                  value: _severity,
-                  onChanged: (v) => _set(() => _severity = v),
-                ),
-              ],
-            ),
-          ),
-          AsyncView(
-            value: ref.watch(appSecurityProvider(q)),
-            onRetry: () => ref.invalidate(appSecurityProvider(q)),
-            loading: const Padding(padding: EdgeInsets.all(Gap.m), child: Skeleton()),
-            isEmpty: (s) => s.findings.isEmpty,
-            empty: EmptyState(
-              icon: LucideIcons.shieldCheck,
-              title: _state.isEmpty && _severity.isEmpty && _search.isEmpty ? 'Nothing found' : 'No matching findings',
-            ),
-            data: (s) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppRows(children: [for (final f in s.findings) FindingRow(f)]),
-                Pager(page: _page, size: findingsPerPage, total: s.total, onPage: (p) => setState(() => _page = p)),
-              ],
-            ),
+          AppRow(
+            title: 'Vulnerabilities',
+            subtitle: Text(security.total == 0 ? 'Nothing found' : '${security.total} found'),
+            onTap: () => context.push(Routes.vulnerabilitiesOf('application', app.uuid)),
           ),
         ],
       ),

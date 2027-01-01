@@ -2,20 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../../../ui/ui.dart';
 
-/// Real components in the chosen theme. Only to look at: it can't be tapped.
+/// Real components in the chosen theme, named as an example because they can't be tapped.
 class ThemePreview extends StatelessWidget {
   const ThemePreview({super.key});
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Preview of the theme',
+    label: 'Example of the theme',
     child: ExcludeSemantics(
       child: ExcludeFocus(
         child: IgnorePointer(
           child: AppSection(
-            title: 'Preview',
+            title: 'Example',
+            subtitle: 'To see the colours. Nothing here can be tapped.',
             padded: false,
-            actions: [AppButton('Edit', icon: LucideIcons.pencil, onPressed: () => null)],
             child: AppRows(
               children: [
                 AppRow(
@@ -26,7 +26,7 @@ class ThemePreview extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Gap.m),
-                  child: AppSwitchRow(label: 'Auto deploy', value: true, onChanged: (_) {}),
+                  child: AppSwitchRow(label: 'Example switch', value: true, onChanged: (_) {}),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Gap.m, vertical: Gap.s),
@@ -34,8 +34,8 @@ class ThemePreview extends StatelessWidget {
                     spacing: Gap.s,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      AppButton('Deploy', kind: ButtonKind.primary, onPressed: () => null),
-                      AppButton('Restart', onPressed: () => null),
+                      AppButton('Main button', kind: ButtonKind.primary, onPressed: () => null),
+                      AppButton('Button', onPressed: () => null),
                       StatusBadge.text('In progress', Tone.accent),
                     ],
                   ),

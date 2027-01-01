@@ -8,6 +8,7 @@ import '../../../core/ssh/ssh.dart';
 import '../../../core/ssh/ssh_commands.dart';
 import '../../../core/ssh/ssh_connector.dart';
 import '../../../core/ssh/ssh_pool.dart';
+import 'calm_terminal.dart';
 import 'input.dart';
 
 enum ShellPhase { connecting, open, ended }
@@ -32,7 +33,7 @@ class TerminalSession extends ChangeNotifier {
   final String? container;
   final Future<SshLease> Function() _open;
 
-  final terminal = Terminal(maxLines: 5000);
+  final terminal = CalmTerminal();
   final controller = TerminalController();
 
   ShellPhase phase = ShellPhase.connecting;

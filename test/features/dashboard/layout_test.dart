@@ -32,7 +32,9 @@ void main() {
         final scroll = find
             .descendant(
               of: find.byType(AppPage),
-              matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down),
+              matching: find.byWidgetPredicate(
+                (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+              ),
             )
             .first;
         if (find.text(text).evaluate().isEmpty) {

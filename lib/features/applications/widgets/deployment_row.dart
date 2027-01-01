@@ -33,23 +33,34 @@ class DeploymentRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final d = deployment;
+    final status = StatusBadge(d.status, small: true);
+    final action = d.running
+        ? AppIconButton(LucideIcons.circleX, label: 'Cancel deployment', onPressed: () => _cancel(context, ref))
+        : d.canRollBackTo
+        ? AppIconButton(
+            LucideIcons.undo2,
+            label: 'Roll back to this',
+            onPressed: () => AppActions(context, ref, app).rollBack(d.commit!, shortCommit(d.commit)),
+          )
+        : null;
+    // As in the Activity list: the status is at the end, and under the text when the letters are large.
+    final below = MediaQuery.textScalerOf(context).scale(10) > 13 && !Breaks.isWide(context);
     return AppRow(
       title: d.title,
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [Text(d.details), const SizedBox(height: 2), StatusBadge(d.status, small: true)],
-      ),
+      subtitle: below
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(d.details), status])
+          : Text(d.details),
       onTap: () => context.push(Routes.deployment(d.uuid)),
-      chevron: false,
-      trailing: d.running
-          ? AppIconButton(LucideIcons.circleX, label: 'Cancel deployment', onPressed: () => _cancel(context, ref))
-          : d.canRollBackTo
-          ? AppIconButton(
-              LucideIcons.undo2,
-              label: 'Roll back to this',
-              onPressed: () => AppActions(context, ref, app).rollBack(d.commit!, shortCommit(d.commit)),
-            )
-          : Icon(Icons.chevron_right, size: 17, color: context.c.fgFaint),
+      chevron: action == null,
+      trailing: below
+          ? action
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: status),
+                ?action,
+              ],
+            ),
     );
   }
 }

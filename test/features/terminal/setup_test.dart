@@ -1,9 +1,12 @@
+import 'package:deckhand/core/auth/session.dart';
 import 'package:deckhand/core/router.dart';
 import 'package:deckhand/core/ssh/phone_key.dart';
 import 'package:deckhand/core/ssh/ssh.dart';
+import 'package:deckhand/core/ssh/ssh_commands.dart';
 import 'package:deckhand/core/ssh/ssh_setup.dart';
 import 'package:deckhand/core/storage/secure_store.dart';
 import 'package:deckhand/features/terminal/paths.dart';
+import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 
 import 'support.dart';
@@ -106,6 +109,46 @@ void main() {
     await settle(b.tester, rounds: 2);
     expect(find.textContaining('Nothing changed'), findsOneWidget);
     expect((await b.setup(mainServer))!.ready, isTrue);
+  });
+
+  terminalTest('the phone key is replaced, and the old one can be taken off', (b) async {
+    await b.setUp(mainServer);
+    final old = (await b.app.read(phoneKeysProvider).load())!.publicKey;
+    await b.go(TerminalPaths.setup(mainServer));
+    b.gate.yes = false;
+    await b.tap('Replace');
+    expect(find.textContaining('root@server.example.com'), findsOneWidget);
+    await b.tap(find.widgetWithText(AppButton, 'Make a new key'));
+    expect((await b.app.read(phoneKeysProvider).load())!.publicKey, old);
+
+    b.gate.yes = true;
+    await b.tap('Replace');
+    await b.tap(find.widgetWithText(AppButton, 'Make a new key'));
+    final next = (await b.app.read(phoneKeysProvider).load())!.publicKey;
+    expect(next, isNot(old));
+    expect(find.text(next), findsOneWidget);
+    expect(b.ssh.open, 0);
+    expect((await b.setup(mainServer))!.ready, isFalse);
+
+    await b.tap('How to remove it');
+    expect(find.text('root@server.example.com'), findsOneWidget);
+    expect(find.text(removeKeyCommand(old)), findsOneWidget);
+    await b.tap('Done, forget this');
+    expect(find.text('Old SSH access'), findsNothing);
+    await b.tap('Connect');
+    expect((await b.setup(mainServer))!.ready, isTrue);
+  });
+
+  terminalTest('after signing out, the sign-in page helps to take the key off', (b) async {
+    await b.setUp(mainServer);
+    await b.app.read(sessionProvider.notifier).signOut('test');
+    await settle(b.tester);
+    b.gate.yes = false;
+    await b.tap('How to remove it');
+    expect(find.text('root@server.example.com'), findsNothing);
+    b.gate.yes = true;
+    await b.tap('How to remove it');
+    expect(find.text('root@server.example.com'), findsOneWidget);
   });
 
   terminalTest('live usage starts to work after the setup', (b) async {

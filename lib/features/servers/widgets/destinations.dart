@@ -61,7 +61,7 @@ Future<void> createDestination(BuildContext context, WidgetRef ref, {Server? ser
         'Docker network',
         required: true,
         hint: 'my-network',
-        help: 'Coolify creates the network if it does not exist.',
+        help: swarm ? null : 'Coolify creates this network. Use a name that is not on the server yet.',
         validate: (v) => v is String && !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]*$').hasMatch(v)
             ? 'Use only letters, numbers, dots, dashes and underscores.'
             : null,

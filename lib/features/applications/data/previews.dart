@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/providers.dart';
 import '../../../ui/status.dart';
 import 'application.dart';
+import 'compose.dart';
 
 class AppPreview {
   AppPreview(Json j)
@@ -12,6 +13,7 @@ class AppPreview {
       rawStatus = j.str('status'),
       ownDomains = splitDomains(j.str('domains')),
       services = parseComposeDomains(j['docker_compose_domains']),
+      ports = DomainPorts(j['domain_port_overrides']),
       dockerTag = j.str('docker_registry_image_tag'),
       createdAt = j.date('created_at'),
       lastOnlineAt = j.date('last_online_at');
@@ -20,6 +22,7 @@ class AppPreview {
   final String? url, gitType, rawStatus, dockerTag;
   final List<String> ownDomains;
   final List<ComposeService> services;
+  final DomainPorts ports;
   final DateTime? createdAt, lastOnlineAt;
 
   ResourceStatus get status => ResourceStatus.parse(rawStatus);

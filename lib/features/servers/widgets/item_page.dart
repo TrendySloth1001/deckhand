@@ -34,7 +34,7 @@ class ItemPage extends ConsumerWidget {
               title: 'Delete $noun',
               text: deleteText,
               action: AppButton(
-                'Delete',
+                'Delete $noun',
                 kind: ButtonKind.danger,
                 icon: LucideIcons.trash2,
                 onPressed: () async {

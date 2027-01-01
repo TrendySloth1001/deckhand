@@ -6,15 +6,20 @@ Deckhand holds a token, and optionally an SSH key, that can control your servers
 
 ## What it does to protect them
 - Keeps tokens and keys only in the phone's Keychain or Keystore, and out of backups.
-- Opens locked, and locks again after a minute away. Asks again before showing a secret, deleting something or opening a shell.
+- Opens locked, and locks again after a minute away, by a clock that changing the phone's date doesn't affect.
+- Asks who you are before showing a secret, deleting something or opening a shell. An answer counts for two minutes, as long as you stay in the app. Unlocking doesn't count as an answer.
+- Marks copied passwords as sensitive, and keeps them off your other devices. On iPhone they leave the clipboard after a minute. On Android they leave it after a minute too, but if you are in another app then, only when you open Deckhand again.
+- Deletes the files it makes to share a log when sharing ends. What is left over, such as a backup picked for a restore, goes at the next start and when you sign out. These files aren't encrypted by the app.
 - Talks to Coolify over https only, and doesn't follow redirects, so the token can't be sent to another address.
 - Checks each server's SSH fingerprint with you the first time, and refuses to connect if it changes.
 - Hides its screen in the app switcher.
+- Deletes its SSH key when you sign out of the last Coolify. Your servers still list the public half, so Deckhand remembers which ones and shows the command that removes it, until you say it is done.
 
 ## What you should do
 - Give it a token with only the permissions you need, never `root`.
 - Turn on two-step login in Coolify.
-- If you lose the phone, delete the token in Coolify, and remove the phone's key from `~/.ssh/authorized_keys`.
+- If you lose the phone, delete the token in Coolify, and remove the phone's key from `~/.ssh/authorized_keys` on every server.
+- If you think the phone's SSH key was copied, use **Replace** in the SSH settings of any server, and remove the old key as shown there.
 
 ## Reporting a problem
 Please use **Report a vulnerability** under this repository's Security tab rather than a public issue.

@@ -23,6 +23,7 @@ class AppButton extends StatefulWidget {
 class _AppButtonState extends State<AppButton> {
   bool _running = false;
   bool _down = false;
+  bool _focused = false;
 
   Future<void> _press() async {
     final r = widget.onPressed?.call();
@@ -56,7 +57,7 @@ class _AppButtonState extends State<AppButton> {
         else if (widget.icon != null)
           Padding(padding: EdgeInsets.only(right: widget.label.isEmpty ? 0 : 6), child: Icon(widget.icon, size: 15, color: widget.kind == ButtonKind.normal && c.dark ? c.accentText : fg)),
         if (widget.label.isNotEmpty)
-          Flexible(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Geist', fontSize: 13.5, fontWeight: FontWeight.w500, height: 1.2, color: fg))),
+          Flexible(child: Text(widget.label, maxLines: context.largeText ? null : 1, overflow: context.largeText ? null : TextOverflow.ellipsis, textAlign: TextAlign.center, style: _labelStyle.copyWith(color: fg))),
       ],
     );
     return Semantics(
@@ -65,12 +66,12 @@ class _AppButtonState extends State<AppButton> {
       enabled: on,
       child: Opacity(
         opacity: on || busy ? 1 : 0.5,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: on ? _press : null,
-          onTapDown: on ? (_) => setState(() => _down = true) : null,
-          onTapUp: on ? (_) => setState(() => _down = false) : null,
-          onTapCancel: on ? () => setState(() => _down = false) : null,
+        child: PressTarget(
+          // Stays focused while it works, so a keyboard user keeps their place.
+          enabled: on || busy,
+          onPressed: on ? _press : null,
+          onDown: (v) => setState(() => _down = v),
+          onFocus: (v) => setState(() => _focused = v),
           // The visible button is 36 high; the area that can be touched is 44.
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -79,6 +80,7 @@ class _AppButtonState extends State<AppButton> {
               transform: Matrix4.translationValues(0, _down ? 1 : 0, 0),
               constraints: const BoxConstraints(minHeight: 36),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              foregroundDecoration: _focused ? focusRing(c) : null,
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: BorderRadius.circular(Gap.radiusControl),
@@ -92,6 +94,76 @@ class _AppButtonState extends State<AppButton> {
       ),
     );
   }
+}
+
+const _labelStyle = TextStyle(fontFamily: 'Geist', fontSize: 13.5, fontWeight: FontWeight.w500, height: 1.2);
+
+/// The line around whatever a keyboard has selected.
+BoxDecoration focusRing(AppColors c, {double radius = Gap.radiusControl}) => BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: c.fg, width: 2));
+
+/// Something to press: by touch, or with Tab and then Enter or Space on a keyboard.
+class PressTarget extends StatelessWidget {
+  const PressTarget({super.key, required this.onPressed, this.enabled = true, this.onDown, required this.onFocus, required this.child});
+
+  /// Null while it can't be pressed.
+  final VoidCallback? onPressed;
+
+  /// False takes it out of the keyboard's order.
+  final bool enabled;
+  final ValueChanged<bool>? onDown;
+
+  /// Called when the focus ring has to appear or go.
+  final ValueChanged<bool> onFocus;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FocusableActionDetector(
+        enabled: enabled,
+        onShowFocusHighlight: onFocus,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+            onPressed?.call();
+            return null;
+          }),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onPressed,
+          onTapDown: onPressed == null ? null : (_) => onDown?.call(true),
+          onTapUp: onPressed == null ? null : (_) => onDown?.call(false),
+          onTapCancel: onPressed == null ? null : () => onDown?.call(false),
+          child: child,
+        ),
+      );
+}
+
+/// True if each of [labels] fits on one line of [width].
+bool labelsFit(BuildContext context, Iterable<String> labels, TextStyle style, double width) {
+  final painter = TextPainter(textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 1);
+  try {
+    return labels.every((l) => (painter..text = TextSpan(text: l, style: style)..layout()).width <= width);
+  } finally {
+    painter.dispose();
+  }
+}
+
+/// Buttons of equal width next to each other, or under each other when large letters don't fit.
+class ButtonRow extends StatelessWidget {
+  const ButtonRow({super.key, required this.buttons});
+  final List<Widget> buttons;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final each = (box.maxWidth - 8 * (buttons.length - 1)) / buttons.length;
+        // The sides and border of a button, and its icon if it has one.
+        bool fits(AppButton b) => labelsFit(context, [b.label], _labelStyle, each - 26 - (b.icon != null ? 21 : 0) - (b.busy ? 22 : 0));
+        if (context.largeText && !buttons.whereType<AppButton>().every(fits)) {
+          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: buttons);
+        }
+        return Row(children: [
+          for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: b)],
+        ]);
+      });
 }
 
 class AppIconButton extends StatelessWidget {

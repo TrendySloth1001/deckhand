@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/api/json.dart';
 import '../../../core/api/providers.dart';
+import '../../../core/format/format.dart';
 import '../../../ui/ui.dart';
 import '../resource_ref.dart';
+import 'refresh_while.dart';
 
 @immutable
 class StorageKey {
@@ -50,6 +52,16 @@ class VolumeBackupRun {
   final bool localDeleted, s3Deleted;
   final DateTime? startedAt, finishedAt;
 
+  /// What a list says under the date: how big it is and where, or why there is nothing. Null while it runs.
+  String? get summary {
+    if (size != null || filename != null) {
+      return [if (size != null) bytes(size), if (filename != null) places].join(' · ');
+    }
+    if (status.tone != Tone.error) return null;
+    final why = message?.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).firstOrNull;
+    return why ?? 'No file was made';
+  }
+
   String get places {
     final all = [
       if (filename != null && !localDeleted) 'On the server',
@@ -72,23 +84,20 @@ class VolumeBackupRuns {
   final bool messagesIncluded;
 }
 
-final volumeBackupRunsProvider = FutureProvider.autoDispose.family<VolumeBackupRuns?, (StorageKey, int)>((
-  ref,
-  key,
-) async {
+final volumeBackupRunsProvider = FutureProvider.autoDispose.family<VolumeBackupRuns?, (StorageKey, int)>((ref, key) {
   final (storage, page) = key;
-  try {
-    final j = await ref
-        .watch(apiProvider)
-        .getObject('${storage.api}/executions', query: {'page': page, 'per_page': VolumeBackupRuns.pageSize});
-    final runs = VolumeBackupRuns(j);
-    if (ref.mounted && runs.runs.any((r) => r.status.changing)) ref.refreshEvery(const Duration(seconds: 3));
-    return runs;
-  } on ApiException catch (e) {
-    // The same 404 is also used for a storage that is gone.
-    if (e.kind == ApiErrorKind.notFound && e.message.contains('schedule')) return null;
-    rethrow;
-  }
+  final api = ref.watch(apiProvider);
+  return ref.refreshWhile(() async {
+    try {
+      return VolumeBackupRuns(
+        await api.getObject('${storage.api}/executions', query: {'page': page, 'per_page': VolumeBackupRuns.pageSize}),
+      );
+    } on ApiException catch (e) {
+      // The same 404 is also used for a storage that is gone.
+      if (e.kind == ApiErrorKind.notFound && e.message.contains('schedule')) return null;
+      rethrow;
+    }
+  }, changing: (found) => found?.runs.any((r) => r.status.changing) ?? false);
 });
 
 /// Coolify has no way to read a volume's backup settings. What was saved here is remembered
@@ -108,13 +117,13 @@ class SavedBackupSettings extends Notifier<Map<StorageKey, Json>> {
   void forget(StorageKey key) => state = {...state}..remove(key);
 }
 
-typedef S3Option = ({String uuid, String name});
+/// [usable] is false while Coolify's own check of the storage fails. It then refuses to save it in a schedule.
+typedef S3Option = ({String uuid, String name, bool usable});
 
-/// S3 storages that passed Coolify's own check.
-final usableS3Provider = FutureProvider.autoDispose<List<S3Option>>(
+final s3OptionsProvider = FutureProvider.autoDispose<List<S3Option>>(
   (ref) async => [
     for (final j in await ref.watch(apiProvider).getList('/s3-storages'))
-      if (j.boolean('is_usable') ?? true) (uuid: j.str('uuid') ?? '', name: j.str('name') ?? 'S3 storage'),
+      (uuid: j.str('uuid') ?? '', name: j.str('name') ?? 'S3 storage', usable: j.boolean('is_usable') ?? true),
   ],
 );
 

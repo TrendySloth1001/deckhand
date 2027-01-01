@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/json.dart';
+import '../../../core/auth/app_lock.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
 import '../data/dns.dart';
@@ -18,6 +19,7 @@ class ServiceDnsScreen extends ConsumerWidget {
 
   Future<void> _create(BuildContext context, WidgetRef ref, ServiceDns dns, DnsHost host) async {
     final writer = ref.read(serviceDnsWriterProvider);
+    final lock = ref.read(appLockProvider.notifier);
     Future<void> send(Json body) async {
       try {
         await writer.create(uuid, body);
@@ -31,7 +33,9 @@ class ServiceDnsScreen extends ConsumerWidget {
           button: 'Replace',
           danger: true,
         );
-        if (ok == null) throw const FormatException('The record was left as it is.');
+        if (ok == null || !await lock.confirm('Replace the record of ${host.hostname}')) {
+          throw const FormatException('The record was left as it is.');
+        }
         await writer.replace(uuid, {...body, 'record_id': other.str('record_id'), 'current': other.str('current')});
       }
     }
@@ -70,6 +74,7 @@ class ServiceDnsScreen extends ConsumerWidget {
 
   Future<void> _release(BuildContext context, WidgetRef ref, DnsHost host) async {
     final writer = ref.read(serviceDnsWriterProvider);
+    final lock = ref.read(appLockProvider.notifier);
     final ok = await confirmAction(
       context,
       title: 'Stop managing ${host.hostname}?',
@@ -80,7 +85,9 @@ class ServiceDnsScreen extends ConsumerWidget {
         ConfirmOption('delete', 'Also delete the record', help: 'Only if Coolify made it and nothing else uses it.'),
       ],
     );
-    if (ok == null || !context.mounted) return;
+    if (ok == null) return;
+    if (ok.contains('delete') && !await lock.confirm('Delete the record of ${host.hostname}')) return;
+    if (!context.mounted) return;
     var said = '';
     final done = await runAction(
       context,

@@ -179,6 +179,14 @@ void _apply(Ctx c, Row database) {
   c.store.touch(database);
 }
 
+const _health = {
+  'health_check_enabled': 'boolean',
+  'health_check_interval': 'integer|min:1',
+  'health_check_timeout': 'integer|min:1',
+  'health_check_retries': 'integer|min:1',
+  'health_check_start_period': 'integer|min:0',
+};
+
 Object? _update(Ctx c) {
   c.requireJson();
   const extra = ['redact_all_env_values_in_logs', 'include_coolify_default_variables', 'is_log_drain_enabled'];
@@ -186,6 +194,7 @@ Object? _update(Ctx c) {
     ..._common,
     ..._public,
     'public_port': 'numeric|nullable|min:1024|max:65535',
+    ..._health,
     ...each(extra, 'boolean'),
   });
   final database = findDatabase(c);
@@ -216,7 +225,7 @@ Object? _update(Ctx c) {
   validate(
     c.body,
     each(_engineFields[engine]!, 'string'),
-    allowed: {..._common.keys, ..._public.keys, ...extra, ..._engineFields[engine]!},
+    allowed: {..._common.keys, ..._public.keys, ..._health.keys, ...extra, ..._engineFields[engine]!},
   );
   _decodeConf(c);
   _apply(c, database);

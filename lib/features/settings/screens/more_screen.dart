@@ -20,7 +20,7 @@ final _groups = <(String, List<_Link>)>[
   (
     'Integrations',
     [
-      (title: 'Sources', icon: LucideIcons.gitBranch, route: Routes.settings('sources')),
+      (title: 'Git sources', icon: LucideIcons.gitBranch, route: Routes.settings('sources')),
       (title: 'Destinations', icon: LucideIcons.network, route: Routes.settings('destinations')),
       (title: 'Backup storage', icon: LucideIcons.hardDrive, route: Routes.settings('storages')),
       (title: 'DNS', icon: LucideIcons.globe, route: Routes.settings('dns')),

@@ -33,8 +33,13 @@ class Callout extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (title != null) Text(title!, style: context.t.dim.copyWith(fontWeight: FontWeight.w600, color: color)),
-            Text(text, style: context.t.dim),
+            Semantics(
+              container: true,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (title != null) Text(title!, style: context.t.dim.copyWith(fontWeight: FontWeight.w600, color: color)),
+                Text(text, style: context.t.dim),
+              ]),
+            ),
             if (action != null) Padding(padding: const EdgeInsets.only(top: 6), child: action!),
           ]),
         ),

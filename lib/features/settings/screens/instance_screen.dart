@@ -71,7 +71,7 @@ class InstanceScreen extends ConsumerWidget {
                 AppButton('Turn on', onPressed: () => _mcp(context, ref, on: true)),
                 AppButton('Turn off', onPressed: () => _mcp(context, ref, on: false)),
                 AppButton(
-                  'Open website',
+                  'Open the website',
                   kind: ButtonKind.ghost,
                   icon: LucideIcons.externalLink,
                   onPressed: () => openWebsite(context, ref, Website.advanced),

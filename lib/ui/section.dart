@@ -33,7 +33,7 @@ class AppSection extends StatelessWidget {
                 child: LayoutBuilder(builder: (context, size) {
                   final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Semantics(container: true, header: true, child: Text(title!, style: context.t.section)),
-                    if (subtitle != null) Text(subtitle!, style: context.t.caption),
+                    if (subtitle != null) Semantics(container: true, child: Text(subtitle!, style: context.t.caption)),
                   ]);
                   if (actions.isEmpty) return Align(alignment: Alignment.centerLeft, child: heading);
                   final buttons = Wrap(spacing: 6, children: actions);
@@ -41,7 +41,7 @@ class AppSection extends StatelessWidget {
                   if (size.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 220) {
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading, buttons]);
                   }
-                  return Row(children: [Expanded(child: heading), const SizedBox(width: 8), buttons]);
+                  return Row(children: [Expanded(child: heading), const SizedBox(width: 8), ConstrainedBox(constraints: BoxConstraints(maxWidth: size.maxWidth * 0.68), child: buttons)]);
                 }),
               ),
             ),
@@ -49,7 +49,8 @@ class AppSection extends StatelessWidget {
             decoration: BoxDecoration(color: c.well, border: Border.all(color: c.wellBorder), borderRadius: BorderRadius.circular(Gap.radiusCard - 2)),
             clipBehavior: Clip.antiAlias,
             padding: padded ? const EdgeInsets.all(12) : EdgeInsets.zero,
-            child: Semantics(container: true, explicitChildNodes: false, child: child),
+            // Each row or text inside is read on its own, not the whole section in one go.
+            child: Semantics(container: true, explicitChildNodes: true, child: child),
           ),
         ],
       ),
@@ -91,7 +92,7 @@ class SectionHeading extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Semantics(container: true, header: true, child: Text(title, style: context.t.title)),
-              if (subtitle != null) Text(subtitle!, style: context.t.caption),
+              if (subtitle != null) Semantics(container: true, child: Text(subtitle!, style: context.t.caption)),
             ]),
           ),
           ?action,

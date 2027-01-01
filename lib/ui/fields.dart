@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/theme/app_colors.dart';
+import 'buttons.dart';
 import 'sheets.dart';
 
 class AppTextField extends StatefulWidget {
@@ -143,7 +144,8 @@ class AppSwitchRow extends StatelessWidget {
             Switch.adaptive(
               value: value,
               onChanged: onChanged,
-              activeThumbColor: c.onAccent,
+              // A shape needs less contrast than letters do.
+              activeThumbColor: contrast(Colors.white, c.accent) >= 3 ? Colors.white : c.onAccent,
               activeTrackColor: c.accent,
               inactiveTrackColor: c.dark ? const Color(0xFF3A3A3A) : const Color(0xFFD4D4D4),
               inactiveThumbColor: Colors.white,
@@ -249,10 +251,10 @@ class AppSelect<T> extends StatelessWidget {
                 },
           child: Container(
             constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
             decoration: BoxDecoration(color: c.control, border: Border.all(color: error == null ? c.controlBorder : c.error), borderRadius: BorderRadius.circular(Gap.radiusControl)),
             child: Row(children: [
-              Expanded(child: Text(now?.label ?? hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.t.body.copyWith(fontSize: 15, color: now == null ? c.fgFaint : null))),
+              Expanded(child: Text(now?.label ?? hint, maxLines: context.largeText ? null : 1, overflow: context.largeText ? null : TextOverflow.ellipsis, style: context.t.body.copyWith(fontSize: 15, color: now == null ? c.fgFaint : null))),
               Icon(LucideIcons.chevronsUpDown, size: 14, color: c.fgFaint),
             ]),
           ),
@@ -264,7 +266,7 @@ class AppSelect<T> extends StatelessWidget {
   }
 }
 
-/// Two to four choices side by side.
+/// Two to four choices side by side, or under each other when large letters don't fit.
 class AppSegmented<T> extends StatelessWidget {
   const AppSegmented({super.key, required this.options, required this.value, required this.onChanged});
   final List<Option<T>> options;
@@ -277,29 +279,54 @@ class AppSegmented<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: c.control, border: Border.all(color: c.controlBorder), borderRadius: BorderRadius.circular(8)),
-      child: Row(children: [
-        for (final o in options)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: o.value == value,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(o.value),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 38),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: o.value == value ? (c.dark ? c.accentTint : c.selected) : Colors.transparent,
-                    border: Border.all(color: o.value == value ? (c.dark ? c.accentBorder : c.cardBorder) : Colors.transparent),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(o.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.t.dim.copyWith(fontWeight: FontWeight.w500, color: o.value == value ? c.fg : c.fgFaint)),
-                ),
-              ),
-            ),
+      child: LayoutBuilder(builder: (context, box) {
+        final stacked = context.largeText && !labelsFit(context, options.map((o) => o.label), _Segment.style(context), box.maxWidth / options.length - 2);
+        final segments = [for (final o in options) _Segment(o.label, selected: o.value == value, onTap: () => onChanged(o.value))];
+        return stacked
+            ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: segments)
+            : Row(children: [for (final s in segments) Expanded(child: s)]);
+      }),
+    );
+  }
+}
+
+class _Segment extends StatefulWidget {
+  const _Segment(this.label, {required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static TextStyle style(BuildContext context) => context.t.dim.copyWith(fontWeight: FontWeight.w500);
+
+  @override
+  State<_Segment> createState() => _SegmentState();
+}
+
+class _SegmentState extends State<_Segment> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, on = widget.selected;
+    return Semantics(
+      container: true,
+      button: true,
+      selected: on,
+      child: PressTarget(
+        onPressed: widget.onTap,
+        onFocus: (v) => setState(() => _focused = v),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 38),
+          alignment: Alignment.center,
+          foregroundDecoration: _focused ? focusRing(c, radius: 5) : null,
+          decoration: BoxDecoration(
+            color: on ? (c.dark ? c.accentTint : c.selected) : Colors.transparent,
+            border: Border.all(color: on ? (c.dark ? c.accentBorder : c.cardBorder) : Colors.transparent),
+            borderRadius: BorderRadius.circular(5),
           ),
-      ]),
+          child: Text(widget.label, maxLines: context.largeText ? null : 1, overflow: context.largeText ? null : TextOverflow.ellipsis, textAlign: TextAlign.center, style: _Segment.style(context).copyWith(color: on ? c.fg : c.fgFaint)),
+        ),
+      ),
     );
   }
 }

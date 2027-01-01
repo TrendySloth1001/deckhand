@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format/format.dart';
 import '../../../ui/ui.dart';
+import '../data/schedule_time.dart';
 import '../data/volume_backups.dart';
 import '../widgets/common.dart';
 import '../widgets/runs_pager.dart';
@@ -82,7 +83,7 @@ class _VolumeBackupsSectionState extends ConsumerState<VolumeBackupsSection> {
         if (known == null)
           const Note("This storage has a backup schedule. Coolify doesn't send its settings to apps, only its runs.")
         else ...[
-          DetailRow('Schedule', '${known['frequency'] ?? ''}'),
+          DetailRow('Schedule', describeSchedule(known['frequency']?.toString())),
           DetailRow(
             'Status',
             null,
@@ -125,7 +126,10 @@ class _VolumeBackupsSectionState extends ConsumerState<VolumeBackupsSection> {
                   for (final r in found.runs)
                     AppRow(
                       title: dateTime(r.startedAt),
-                      subtitle: Text([if (r.size != null) bytes(r.size), if (r.filename != null) r.places].join(' · ')),
+                      subtitle: switch (r.summary) {
+                        final s? => Text(s, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        null => null,
+                      },
                       trailing: StatusBadge(r.status, small: true),
                       onTap: () => _open(r, found.messagesIncluded),
                     ),

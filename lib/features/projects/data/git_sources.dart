@@ -110,8 +110,13 @@ class GitSourcesRepository {
 
   Future<void> create(GitProvider provider, Map<String, Object?> values) =>
       _api.post('/${provider.path}', body: withoutNulls(values));
-  Future<void> update(GitSource source, Map<String, Object?> values) =>
-      _api.patch('/${source.provider.path}/${source.id}', body: values);
+
+  /// Coolify makes a new API address from a changed web address unless it gets one, so the one that is
+  /// shown goes along.
+  Future<void> update(GitSource source, Map<String, Object?> values) => _api.patch(
+    '/${source.provider.path}/${source.id}',
+    body: {if (values.containsKey('html_url')) 'api_url': ?source.values.str('api_url'), ...values},
+  );
   Future<void> delete(GitSource source) => _api.delete('/${source.provider.path}/${source.id}');
 
   Future<List<GitRepository>> repositories(int githubApp) async => [

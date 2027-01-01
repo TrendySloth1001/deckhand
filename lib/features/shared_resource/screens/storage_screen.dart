@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/app_lock.dart';
 import '../../../ui/ui.dart';
 import '../data/storages.dart';
 import '../data/volume_backups.dart';
@@ -120,12 +121,26 @@ class StorageScreen extends ConsumerWidget {
         ? 'This file is too large to show.'
         : null;
     if (why != null) return AppSection(title: 'Content', padded: false, child: Note(why));
-    return EditableSection(
+    // An .env or config file can hold passwords, so it is hidden like any other secret.
+    return AppSection(
       title: 'Content',
-      values: {'content': s.content},
-      savedText: 'Saved. Coolify writes the file to the server now.',
-      fields: const [FieldSpec('content', 'Content', kind: FieldKind.code, emptyText: 'Empty')],
-      onSave: s.readOnly ? null : (v) => _save(ref, s, v),
+      padded: false,
+      actions: [
+        if (!s.readOnly) AppButton('Edit', icon: LucideIcons.pencil, onPressed: () => _editContent(context, ref, s)),
+      ],
+      child: AppRows(children: [DetailRow('Content', s.content, secret: true, code: true, emptyText: 'Empty')]),
     );
+  }
+
+  Future<void> _editContent(BuildContext context, WidgetRef ref, Storage s) async {
+    if (!await ref.read(appLockProvider.notifier).confirm('Edit ${s.name}') || !context.mounted) return;
+    final ok = await showFormSheet(
+      context,
+      title: 'Edit content',
+      fields: const [FieldSpec('content', 'Content', kind: FieldKind.code)],
+      initial: {'content': s.content},
+      onSave: (v) => _save(ref, s, v),
+    );
+    if (ok && context.mounted) toast(context, 'Saved. Coolify writes the file to the server now.', tone: Tone.success);
   }
 }

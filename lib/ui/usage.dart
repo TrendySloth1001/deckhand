@@ -23,14 +23,14 @@ class UsageBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final name = Text(label, style: context.t.caption);
+    final figure = Text(text, overflow: context.largeText ? null : TextOverflow.ellipsis, style: context.t.dim.copyWith(color: c.fg, fontFeatures: const [FontFeature.tabularFigures()]));
     return Semantics(
+      container: true,
       label: '$label, $text',
       excludeSemantics: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(child: Text(label, style: context.t.caption)),
-          Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: context.t.dim.copyWith(color: c.fg, fontFeatures: const [FontFeature.tabularFigures()]))),
-        ]),
+        if (context.largeText) ...[name, figure] else Row(children: [Expanded(child: name), Flexible(child: figure)]),
         const SizedBox(height: 5),
         ClipRRect(
           borderRadius: BorderRadius.circular(3),
@@ -51,7 +51,10 @@ class UsageChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    // The scale beside the graph grows with the text only as far as the graph has room for it.
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
     return Semantics(
+      container: true,
       label: '$label graph, now ${values.isEmpty || values.last == null ? 'unknown' : '${values.last!.round()} percent'}',
       excludeSemantics: true,
       child: SizedBox(
@@ -71,7 +74,7 @@ class UsageChart extends StatelessWidget {
               rightTitles: const AxisTitles(),
               bottomTitles: const AxisTitles(),
               leftTitles: AxisTitles(
-                sideTitles: SideTitles(showTitles: true, reservedSize: 34, interval: 50, getTitlesWidget: (v, _) => Text('${v.toInt()}%', style: context.t.caption.copyWith(fontSize: 10))),
+                sideTitles: SideTitles(showTitles: true, reservedSize: scaler.scale(10) * 3.4, interval: 50, getTitlesWidget: (v, _) => Text('${v.toInt()}%', softWrap: false, textScaler: scaler, style: context.t.caption.copyWith(fontSize: 10))),
               ),
             ),
             lineBarsData: [

@@ -144,7 +144,7 @@ final appPages = <SearchHit>[
   const SearchHit(title: 'Audit log', route: Routes.audit, icon: LucideIcons.scrollText, more: 'events history who'),
   for (final (section, title, icon, more) in const [
     ('destinations', 'Destinations', LucideIcons.network, 'docker networks'),
-    ('sources', 'Sources', LucideIcons.gitBranch, 'git github gitlab gitea'),
+    ('sources', 'Git sources', LucideIcons.gitBranch, 'git github gitlab gitea'),
     ('storages', 'Backup storage', LucideIcons.hardDrive, 's3 backups bucket'),
     ('shared-variables', 'Shared variables', LucideIcons.braces, 'environment env'),
     ('private-keys', 'Private keys', LucideIcons.keyRound, 'ssh security'),
@@ -155,14 +155,14 @@ final appPages = <SearchHit>[
     ('dns', 'DNS', LucideIcons.globe, 'zones domains records'),
     ('tags', 'Tags', LucideIcons.tag, 'labels'),
     ('notifications', 'Notifications', LucideIcons.bell, 'discord telegram slack pushover webhook email'),
-    ('team', 'Team', LucideIcons.users, 'members'),
+    ('team', 'Team and members', LucideIcons.users, 'people'),
     ('email', 'Email', LucideIcons.mail, 'smtp resend'),
     ('connections', 'Connections', LucideIcons.plug, 'sign out switch account token'),
     ('appearance', 'Appearance', LucideIcons.palette, 'theme dark light colour'),
     ('about', 'About', LucideIcons.info, 'version licence'),
   ])
     SearchHit(title: title, route: Routes.settings(section), icon: icon, more: more),
-  const SearchHit(title: 'Settings', route: Routes.more, icon: LucideIcons.settings, more: 'more'),
+  const SearchHit(title: 'More', route: Routes.more, icon: LucideIcons.settings, more: 'settings menu'),
 ];
 
 /// The bottom tabs are switched to; everything else opens on top, so Back returns to the search.

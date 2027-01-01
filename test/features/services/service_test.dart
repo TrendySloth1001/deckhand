@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:deckhand/core/router.dart';
+import 'package:deckhand/features/services/widgets/header.dart';
+import 'package:deckhand/features/services/widgets/secret_code.dart';
 import 'package:deckhand/features/shared_resource/shared_resource.dart';
 import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +22,7 @@ void main() {
     for (final (label, type) in [
       ('Logs', RuntimeLogsView),
       ('Environment', EnvVarsSection),
-      ('Compose', CodeView),
+      ('Compose', SecretCode),
       ('Settings', EditableSection),
       ('Storage', StoragesSection),
       ('Tasks', ScheduledTasksSection),
@@ -112,6 +114,38 @@ void main() {
     await press(tester, 'Save');
     expect((await read(tester, mock, '/services/$wiki'))['docker_compose_raw'], file);
     expect(utf8.encode(file).length, greaterThan(file.length));
+  });
+
+  appTest('the compose file is shown and edited only after the phone confirms', (tester) async {
+    final mock = await startMock(tester);
+    final lock = watchLock(await open(tester, mock, Routes.service(wiki, tab: 'compose')))..allow = false;
+    expect(find.byType(CodeView), findsNothing);
+    await press(tester, 'Show');
+    await edit(tester, 'Compose file');
+    expect(lock.asked, 2);
+    expect(find.byType(CodeView), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    lock.allow = true;
+    await press(tester, 'Show');
+    expect(find.byType(CodeView), findsOneWidget);
+    await press(tester, 'Hide');
+    expect(find.byType(CodeView), findsNothing);
+  });
+
+  appTest('the header says where it is, and only Restart and Stop are pinned', (tester) async {
+    final mock = await startMock(tester);
+    await open(tester, mock, Routes.service(wiki));
+    final header = find.byType(ServiceStatusLine);
+    expect(find.descendant(of: header, matching: find.textContaining(' / ')), findsOneWidget);
+    final bar = tester.widget<ActionBar>(find.byType(ActionBar));
+    expect(
+      [for (final b in bar.buttons) (b.label, b.icon, b.kind)],
+      [('Restart', null, ButtonKind.normal), ('Stop', null, ButtonKind.danger)],
+    );
+    expect(find.descendant(of: find.byType(AppBar), matching: find.byTooltip('More actions')), findsOneWidget);
+    await tester.tap(find.byTooltip('More actions'));
+    await settle(tester, rounds: 4);
+    expect(find.text('Open in the browser'), findsOneWidget);
   });
 
   appTest('a token without secrets gets an explanation, and a missing service an error', (tester) async {

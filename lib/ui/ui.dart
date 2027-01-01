@@ -12,6 +12,7 @@ export 'details.dart';
 export 'fields.dart';
 export 'form_sheet.dart';
 export 'list.dart';
+export 'log_view.dart';
 export 'page.dart';
 export 'section.dart';
 export 'sheets.dart';

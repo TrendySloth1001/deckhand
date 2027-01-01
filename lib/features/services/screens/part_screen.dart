@@ -8,7 +8,7 @@ import '../../shared_resource/shared_resource.dart';
 import '../data/repository.dart';
 import '../data/service.dart';
 import '../widgets/action_bar.dart';
-import '../widgets/stack.dart';
+import '../widgets/header.dart';
 import 'part_details_tab.dart';
 import 'part_restore_tab.dart';
 
@@ -39,23 +39,24 @@ class _PartScreenState extends ConsumerState<PartScreen> {
     final place = ref.watch(servicePlaceProvider(widget.part.service)).value;
     final resource =
         service?.ref(place) ?? ResourceRef(kind: ResourceKind.service, uuid: widget.part.service, name: 'Service');
-    final links = part?.links ?? const <String>[];
     final logs = part != null && _tab == 'logs';
+    final actions = part == null ? null : PartActions(context, ref, part);
 
     return AppPage(
       title: part?.name ?? (widget.part.database ? 'Database' : 'Application'),
-      subtitle: part == null ? null : StatusBadge(part.status, small: true),
+      subtitle: part == null ? null : ServiceStatusLine(part.status, place),
       actions: [
-        if (links.isNotEmpty) LinksButton(links),
-        if (part != null && part.status.running && resource.serverUuid != null)
-          AppIconButton(
-            LucideIcons.squareTerminal,
-            label: 'Terminal',
-            onPressed: () => context.push(Routes.shell(resource.serverUuid!, container: part.containerName)),
+        if (part != null)
+          MoreButton(
+            () => actions!.menu(
+              openTerminal: part.status.running && resource.serverUuid != null
+                  ? () => context.push(Routes.shell(resource.serverUuid!, container: part.containerName))
+                  : null,
+            ),
           ),
       ],
       tabs: AppTabs(tabs: _tabs, selected: _tab, onSelect: (t) => setState(() => _tab = t)),
-      bottomBar: part == null ? null : PartActionBar(part),
+      bottomBar: actions?.bar(),
       onRefresh: () => ref.refresh(provider.future),
       body: logs ? RuntimeLogsView(resource, subPath: widget.part.subPath, containerName: part.containerName) : null,
       children: logs

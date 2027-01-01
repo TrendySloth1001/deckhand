@@ -1,3 +1,5 @@
+import 'package:deckhand/core/api/api_client.dart';
+import 'package:deckhand/features/settings/data/email.dart';
 import 'package:deckhand/ui/ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -105,6 +107,50 @@ void main() {
     final saved = await call(tester, mock, '/notifications/discord') as Map;
     expect(saved['discord_ping_enabled'], false);
     expect(saved['discord_webhook_url'], 'https://hooks.example.com/discord/FAKE');
+  });
+
+  appTest('turning a channel on needs its secret when the token cannot see one', (tester) async {
+    final (_, mock) = await start(tester, '/more/notifications/slack', token: MockCoolify.deployToken);
+    await tap(tester, inSection('Slack', button('Edit')));
+    await tap(tester, find.widgetWithText(AppSwitchRow, 'Enabled'));
+    await tap(tester, button('Save'));
+    expect(find.textContaining("Your token can't see whether one is saved"), findsOneWidget);
+    expect((await call(tester, mock, '/notifications/slack') as Map)['slack_enabled'], false);
+  });
+
+  group('a hidden email secret', () {
+    // What a token without read:sensitive gets: the secrets are missing.
+    const smtp = {
+      'smtp_enabled': true,
+      'resend_enabled': false,
+      'smtp_username': 'me',
+      'use_instance_email_settings': false,
+    };
+
+    test('has to be typed when the provider changes', () {
+      expect(() => emailChanges(smtp, {'provider': 'resend'}), throwsA(isA<ApiException>()));
+      expect(emailChanges(smtp, {'provider': 'resend', 'resend_api_key': 'FAKE'}), {
+        'resend_api_key': 'FAKE',
+        'smtp_enabled': false,
+        'resend_enabled': true,
+      });
+    });
+
+    test('has to be typed when a team stops borrowing, or a login is added', () {
+      expect(
+        () => emailChanges({...smtp, 'use_instance_email_settings': true}, {'use_instance_email_settings': false}),
+        throwsA(isA<ApiException>()),
+      );
+      expect(
+        () => emailChanges({...smtp, 'smtp_username': null}, {'smtp_username': 'me'}),
+        throwsA(isA<ApiException>()),
+      );
+    });
+
+    test('is kept when something else changes, or email is turned off', () {
+      expect(emailChanges(smtp, {'smtp_port': 465}), {'smtp_port': 465});
+      expect(emailChanges(smtp, {'provider': 'none'}), {'smtp_enabled': false, 'resend_enabled': false});
+    });
   });
 
   appTest('a read-only token is refused in the form', (tester) async {

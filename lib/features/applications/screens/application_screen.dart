@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../core/router.dart';
 import '../../../ui/ui.dart';
 import '../../shared_resource/shared_resource.dart';
 import '../data/application.dart';
@@ -12,7 +10,6 @@ import '../data/previews.dart';
 import '../data/repository.dart';
 import '../data/security.dart';
 import '../widgets/app_actions.dart';
-import '../widgets/links.dart';
 import 'deployments_tab.dart';
 import 'dns_tab.dart';
 import 'overview_tab.dart';
@@ -138,15 +135,7 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
     return AppPage(
       title: app.name,
       subtitle: _Subtitle(app, place),
-      actions: [
-        if (app.allDomains.isNotEmpty)
-          AppIconButton(
-            LucideIcons.externalLink,
-            label: 'Open in the browser',
-            onPressed: () => openOneOf(context, app.allDomains),
-          ),
-        AppIconButton(LucideIcons.ellipsisVertical, label: 'More actions', onPressed: actions.menu),
-      ],
+      actions: [AppIconButton(LucideIcons.ellipsisVertical, label: 'More actions', onPressed: actions.menu)],
       tabs: AppTabs(tabs: tabs, selected: tab, onSelect: _select),
       bottomBar: actions.bar(),
       onRefresh: _refresh,
@@ -167,7 +156,8 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
   }
 }
 
-/// Status, and the project and environment, which open the environment.
+/// Status, then the project and environment. When there is little room the project is cut first,
+/// because production or staging is what you need to see before you deploy or stop.
 class _Subtitle extends StatelessWidget {
   const _Subtitle(this.app, this.place);
   final AppInfo app;
@@ -176,18 +166,30 @@ class _Subtitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = place;
-    return Row(
-      children: [
-        Flexible(child: StatusBadge(ResourceStatus.parse(app.status), small: true)),
-        if (p != null) ...[
-          Flexible(
-            child: GestureDetector(
-              onTap: () => context.push(Routes.environment(p.projectUuid, p.environmentUuid)),
-              child: Text('  ·  ${p.project} / ${p.environment}', maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
+    Widget text(String s) => Text(s, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return LayoutBuilder(
+      builder: (context, size) => Row(
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: size.maxWidth * (p == null ? 1 : 0.6)),
+            child: StatusBadge(ResourceStatus.parse(app.status), small: true),
           ),
+          if (p != null)
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, rest) => Row(
+                  children: [
+                    Flexible(child: text('  ·  ${p.project}')),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: rest.maxWidth),
+                      child: text(' / ${p.environment}'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
-      ],
+      ),
     );
   }
 }

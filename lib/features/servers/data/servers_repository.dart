@@ -41,17 +41,18 @@ class ServersRepository {
   Future<void> resetHostKey(String uuid, {String? key}) =>
       _api.post('/servers/$uuid/host-key/reset', body: {'ssh_host_key': key});
 
+  /// [removeData] erases the containers, volumes and files of the resources on the server itself.
   Future<void> delete(
     String uuid, {
     required bool withResources,
-    required bool removeContainers,
+    required bool removeData,
     required bool fromProvider,
     required bool removeSshKey,
   }) => _api.delete(
     '/servers/$uuid',
     query: {
       'force': withResources,
-      'remove_resources_from_server': removeContainers,
+      'remove_resources_from_server': removeData,
       'delete_from_provider': fromProvider,
       'remove_ssh_key': removeSshKey,
     },
@@ -80,6 +81,10 @@ class ServersRepository {
       _api.delete('/servers/$uuid/registries/${Uri.encodeComponent(registry)}');
 
   Future<void> migrate(String uuid, Json target) => _api.post('/servers/$uuid/migrate', body: target);
+
+  /// Says that another Coolify has the server now, when the transfer ended without an answer.
+  Future<void> markTransferred(String uuid, {String? to}) =>
+      _api.post('/servers/$uuid/transfer/complete', body: {'target_instance_url': ?to});
 
   String? _message(Object? answer) => answer is Map ? answer['message'] as String? : null;
 }
@@ -119,6 +124,9 @@ final serverPartProvider = FutureProvider.autoDispose.family<Json, PartKey>((ref
   if (every != null) ref.refreshEvery(Duration(seconds: every));
   return ref.watch(serversRepositoryProvider).part(key);
 });
+
+/// Whether another Coolify manages the server, from its [ServerPart.transfer]. Only an archive is left here then.
+bool isTransferredAway(Json? part) => part?.object('transfer')?.str('status') == 'transferred';
 
 final serverResourcesProvider = FutureProvider.autoDispose.family<List<Json>, String>((ref, uuid) {
   ref.refreshEvery(const Duration(seconds: 15));

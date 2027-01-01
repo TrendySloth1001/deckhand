@@ -21,6 +21,8 @@ List<FieldSpec> credentialFields(Database db) {
     key,
     label,
     kind: FieldKind.secret,
+    // Coolify refuses an empty password.
+    required: db.json[key] != null,
     emptyText: db.canRead(key) ? 'Not set' : hiddenText,
     hint: db.canRead(key) ? null : 'Leave empty to keep the current one',
   );

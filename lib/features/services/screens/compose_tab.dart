@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/app_lock.dart';
 import '../../../ui/ui.dart';
 import '../data/repository.dart';
 import '../data/service.dart';
+import '../widgets/secret_code.dart';
 
 class ServiceComposeTab extends ConsumerStatefulWidget {
   const ServiceComposeTab(this.service, {super.key});
@@ -17,6 +19,7 @@ class _ServiceComposeTabState extends ConsumerState<ServiceComposeTab> {
   bool _generated = false;
 
   Future<void> _edit(String source) async {
+    if (!await ref.read(appLockProvider.notifier).confirm('Edit the compose file') || !mounted) return;
     final ok = await showFormSheet(
       context,
       title: 'Edit compose file',
@@ -71,7 +74,7 @@ class _ServiceComposeTabState extends ConsumerState<ServiceComposeTab> {
             ),
             const SizedBox(height: Gap.m),
           ],
-          CodeView(showGenerated ? generated! : raw, maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+          SecretCode(showGenerated ? generated! : raw, name: 'compose file'),
         ],
       ),
     );

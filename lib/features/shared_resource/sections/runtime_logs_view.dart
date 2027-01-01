@@ -1,13 +1,11 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../ui/ui.dart';
 import '../data/runtime_logs.dart';
+import '../data/share_log.dart';
 import '../resource_ref.dart';
 
 /// Live container logs with search, line count, pause, wrap, copy and share.
@@ -68,17 +66,7 @@ class _RuntimeLogsViewState extends ConsumerState<RuntimeLogsView> {
       button: 'Share',
     );
     if (ok == null || !mounted) return;
-    final box = _menuKey.currentContext?.findRenderObject() as RenderBox?;
-    await runAction(context, () async {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile.fromData(utf8.encode(_text), mimeType: 'text/plain')],
-          fileNameOverrides: ['${widget.resource.uuid}.log'],
-          // A tablet needs to know where to point the share panel.
-          sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
-        ),
-      );
-    });
+    await runAction(context, () => shareLog(_text, name: '${widget.resource.uuid}.log', from: _menuKey.currentContext));
   }
 
   Future<void> _pickCount() async {

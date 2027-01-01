@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/app_lock.dart';
 import '../../core/auth/session.dart';
 import '../../core/router.dart';
+import '../../core/ssh/old_keys_section.dart';
 import '../../ui/ui.dart';
 
 /// Connects to a Coolify with its address and an API token.
@@ -69,8 +70,39 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     await launchUrl(Uri.parse('$base/security/api-tokens'), mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _startAgain() async {
+    final sure = await confirmAction(
+      context,
+      title: 'Remove the saved connections?',
+      text: "Every token and SSH key on this phone is removed, and you sign in again with a new token. "
+          "Do this only if trying again and restarting the phone don't help.",
+      button: 'Remove',
+      danger: true,
+    );
+    if (sure != null && mounted) await runAction(context, ref.read(sessionProvider.notifier).startAgain);
+  }
+
+  /// The connections may still be there, so this must not look as if nobody ever signed in.
+  Widget _unreadable() => AppPage(
+        title: 'Deckhand',
+        narrow: true,
+        children: [
+          EmptyState(
+            icon: LucideIcons.circleAlert,
+            title: 'Could not read the saved connections',
+            text: "The phone's secure storage didn't answer. Nothing was removed.",
+            action: Wrap(spacing: Gap.s, runSpacing: Gap.s, alignment: WrapAlignment.center, children: [
+              AppButton('Try again', icon: LucideIcons.refreshCw, kind: ButtonKind.primary, onPressed: () => ref.invalidate(sessionProvider)),
+              AppButton('Start again', onPressed: _startAgain),
+            ]),
+          ),
+        ],
+      );
+
   @override
-  Widget build(BuildContext context) => AppPage(
+  Widget build(BuildContext context) => ref.watch(sessionProvider.select((s) => s.hasError && !s.hasValue)) ? _unreadable() : _form();
+
+  Widget _form() => AppPage(
         title: widget.adding ? 'Add a Coolify' : 'Deckhand',
         narrow: true,
         children: [
@@ -109,6 +141,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               AppButton('Open API tokens', icon: LucideIcons.externalLink, onPressed: _openTokens),
             ]),
           ),
+          const OldKeysSection(),
         ],
       );
 }

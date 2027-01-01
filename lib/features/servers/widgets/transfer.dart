@@ -5,6 +5,7 @@ import '../../../core/api/json.dart';
 import '../../../core/auth/app_lock.dart';
 import '../../../core/format/format.dart';
 import '../../../ui/ui.dart';
+import '../data/items.dart';
 import '../data/server.dart';
 import '../data/servers_repository.dart';
 import 'common.dart';
@@ -52,8 +53,30 @@ class TransferSection extends ConsumerWidget {
     if (context.mounted) toast(context, 'Transfer started', tone: Tone.success);
   }
 
-  static ResourceStatus _status(Json? transfer, Json? migration) {
-    if (transfer?.str('status') == 'transferred') return const ResourceStatus('Transferred away', Tone.warning);
+  Future<void> _finish(BuildContext context, WidgetRef ref, String? target) async {
+    final there = target ?? 'the other Coolify';
+    final ok = await confirmAction(
+      context,
+      title: 'Mark as transferred?',
+      text: 'Only do this if $there shows this server and manages it. This Coolify then stops managing it.',
+      button: 'Mark as transferred',
+      danger: true,
+      typeToConfirm: server.name,
+    );
+    if (ok == null || !context.mounted) return;
+    final sure = await ref.read(appLockProvider.notifier).confirm('Mark ${server.name} as transferred');
+    if (!sure || !context.mounted) return;
+    await runAction(
+      context,
+      () => ref.read(serversRepositoryProvider).markTransferred(server.uuid, to: target),
+      done: 'Marked as transferred',
+    );
+    ref.invalidate(serverPartProvider(_part));
+    ref.invalidateServer(server.uuid);
+  }
+
+  static ResourceStatus _status(Json? migration, {required bool away}) {
+    if (away) return const ResourceStatus('Transferred away', Tone.warning);
     return switch (migration?.str('status')) {
       null => const ResourceStatus('Managed here', Tone.success),
       'running' => const ResourceStatus('Transferring', Tone.accent, changing: true),
@@ -70,7 +93,8 @@ class TransferSection extends ConsumerWidget {
       final transfer = data.object('transfer'), migration = data.object('migration');
       final target = migration?.str('target_url') ?? transfer?.str('target_instance_url');
       final log = [for (final l in migration?['log'] as List? ?? const []) l is Map ? '${l['message'] ?? l}' : '$l'];
-      final away = transfer?.str('status') == 'transferred', running = migration?.str('status') == 'running';
+      final away = isTransferredAway(data), running = migration?.str('status') == 'running';
+      final unsure = !away && migration?.str('status') == 'unknown';
       return [
         AppSection(
           title: 'Transfer',
@@ -78,7 +102,7 @@ class TransferSection extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              StatusBadge(_status(transfer, migration)),
+              StatusBadge(_status(migration, away: away)),
               if (target != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -90,6 +114,15 @@ class TransferSection extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Callout(migration!.str('error')!, tone: Tone.error),
+                ),
+              if (unsure)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Callout(
+                    'The transfer stopped before the result was known. Look at the other Coolify. If it manages this server, mark it as transferred here. If not, transfer it again.',
+                    tone: Tone.warning,
+                    action: AppButton('Mark as transferred', onPressed: () => _finish(context, ref, target)),
+                  ),
                 ),
               if (log.isNotEmpty)
                 Padding(padding: const EdgeInsets.only(top: 10), child: CodeView(log.join('\n'), maxHeight: 200)),

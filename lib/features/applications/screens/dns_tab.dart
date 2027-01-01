@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/auth/app_lock.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
 import '../data/application.dart';
@@ -16,6 +17,7 @@ class DnsTab extends ConsumerWidget {
 
   Future<void> _create(BuildContext context, WidgetRef ref, AppDns dns, DnsHost host) async {
     final writer = ref.read(dnsWriterProvider);
+    final lock = ref.read(appLockProvider.notifier);
     final addresses = {?dns.address, ...dns.addresses};
     Future<void> send(Json body) async {
       try {
@@ -32,7 +34,9 @@ class DnsTab extends ConsumerWidget {
           button: 'Replace',
           danger: true,
         );
-        if (ok == null) throw const ApiException(ApiErrorKind.validation, 'The record was left as it is.');
+        if (ok == null || !await lock.confirm('Replace the DNS record')) {
+          throw const ApiException(ApiErrorKind.validation, 'The record was left as it is.');
+        }
         await writer.replace(app.uuid, {...body, 'record_id': other.str('record_id'), 'current': other.str('current')});
       }
     }
@@ -79,19 +83,22 @@ class DnsTab extends ConsumerWidget {
     final writer = ref.read(dnsWriterProvider);
     final ok = await confirmAction(
       context,
-      title: 'Let go of ${host.hostname}?',
-      text: 'Coolify stops managing this DNS record. If the record is deleted, the domain stops working.',
-      button: 'Let go',
+      title: 'Stop managing ${host.hostname}?',
+      text: 'Coolify no longer looks after this DNS record. If the record is deleted, the domain stops working.',
+      button: 'Stop managing',
       danger: true,
       options: const [
         ConfirmOption('delete', 'Also delete the record', help: 'Only if Coolify made it and nothing else uses it.'),
       ],
     );
-    if (ok == null || !context.mounted) return;
+    if (ok == null) return;
+    final delete = ok.contains('delete');
+    if (delete && !await ref.read(appLockProvider.notifier).confirm('Delete the DNS record')) return;
+    if (!context.mounted) return;
     String? said;
     final done = await runAction(
       context,
-      () async => said = await writer.release(app.uuid, host.hostname, deleteRecord: ok.contains('delete')),
+      () async => said = await writer.release(app.uuid, host.hostname, deleteRecord: delete),
     );
     if (!done || !context.mounted) return;
     ref.invalidate(appDnsProvider(app.uuid));
@@ -117,7 +124,7 @@ class DnsTab extends ConsumerWidget {
     padded: false,
     actions: [
       if (h.records.isNotEmpty)
-        AppButton('Let go', onPressed: () => _release(context, ref, h))
+        AppButton('Stop managing', onPressed: () => _release(context, ref, h))
       else if (h.providers.isNotEmpty)
         AppButton('Create record', onPressed: () => _create(context, ref, dns, h)),
     ],

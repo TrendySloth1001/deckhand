@@ -25,6 +25,9 @@ class SshSetup {
 
   bool get ready => hostKey != null && worked;
 
+  /// The user and the server, for people to read.
+  String get place => '${target.user}@${target.host}${target.port == 22 ? '' : ', port ${target.port}'}';
+
   /// Changes whenever an open connection no longer fits.
   (String, int, String, String?) get route => (target.host, target.port, target.user, hostKey?.fingerprint);
 
@@ -71,7 +74,9 @@ class SshSetupController extends AsyncNotifier<SshSetup?> {
   final String serverUuid;
   String? _connection;
 
-  String get _key => 'ssh.server.v1.$_connection.$serverUuid';
+  /// Keys are this, the id of the connection, a dot, and the uuid of the server.
+  static const storagePrefix = 'ssh.server.v1.';
+  String get _key => '$storagePrefix$_connection.$serverUuid';
 
   @override
   Future<SshSetup?> build() async {

@@ -18,7 +18,7 @@ void main() {
     await openApp(tester, mock, Routes.home, size: const Size(390, 3000));
     expect(find.text('Test Coolify'), findsOneWidget);
     expect(find.text('Needs attention'), findsOneWidget);
-    expect(find.text('Server: unavailable'), findsOneWidget);
+    expect(find.text('Server: not reachable'), findsOneWidget);
     expect(find.text('Application: unhealthy'), findsOneWidget);
     expect(find.text('Application: keeps crashing and restarting'), findsOneWidget);
     expect(find.text('Service: degraded'), findsOneWidget);

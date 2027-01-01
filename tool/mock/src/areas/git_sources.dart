@@ -107,6 +107,8 @@ void _github(Api api) {
     final key = c.filled('private_key_uuid') ? keyId(c, '') : null;
     row.addAll(_known(c, rules.keys.where((field) => field != 'private_key_uuid')));
     if (key != null) row['private_key_id'] = key;
+    // As in Coolify: a new web address without an API address makes a new one.
+    if (c.filled('html_url') && !c.filled('api_url')) row['api_url'] = '${row['html_url']}/api/v3';
     c.store.touch(row);
     return {'message': 'GitHub app updated successfully', 'data': clean(row, hide: secrets)};
   });

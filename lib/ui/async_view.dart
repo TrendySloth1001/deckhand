@@ -26,7 +26,7 @@ String errorText(Object error) {
 
 /// Shows a provider's loading, error, empty and loaded states the same way everywhere.
 /// While it reloads, or if a reload fails, the last data stays on screen.
-class AsyncView<T> extends StatelessWidget {
+class AsyncView<T> extends StatefulWidget {
   const AsyncView({super.key, required this.value, required this.data, required this.onRetry, this.loading, this.isEmpty, this.empty});
 
   final AsyncValue<T> value;
@@ -39,10 +39,20 @@ class AsyncView<T> extends StatelessWidget {
   final Widget? empty;
 
   @override
+  State<AsyncView<T>> createState() => _AsyncViewState<T>();
+}
+
+class _AsyncViewState<T> extends State<AsyncView<T>> {
+  /// Keeps the content alive while the warning above it comes and goes. Without it every failed
+  /// reload would build the content anew, and a form opened from it could no longer save.
+  final _content = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
+    final AsyncView(:value, :data, :onRetry, :isEmpty, :empty) = widget;
     if (value.hasValue) {
       final d = value.requireValue;
-      final body = (isEmpty?.call(d) ?? false) && empty != null ? empty! : data(d);
+      final body = KeyedSubtree(key: _content, child: (isEmpty?.call(d) ?? false) && empty != null ? empty : data(d));
       if (!value.hasError) return body;
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Callout('${errorText(value.error!)} Showing what was loaded before.', tone: Tone.warning, action: AppButton('Try again', onPressed: onRetry)),
@@ -51,7 +61,7 @@ class AsyncView<T> extends StatelessWidget {
       ]);
     }
     if (value.hasError) return ErrorState(value.error!, onRetry: onRetry);
-    return loading ?? const SkeletonList();
+    return widget.loading ?? const SkeletonList();
   }
 }
 

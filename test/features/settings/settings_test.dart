@@ -1,8 +1,18 @@
+import 'dart:convert';
+
 import 'package:deckhand/core/auth/app_lock.dart';
+import 'package:deckhand/core/auth/session.dart';
 import 'package:deckhand/core/router.dart';
+import 'package:deckhand/core/ssh/old_keys.dart';
+import 'package:deckhand/core/ssh/phone_key.dart';
+import 'package:deckhand/core/ssh/ssh.dart';
+import 'package:deckhand/core/ssh/ssh_connector.dart';
+import 'package:deckhand/core/ssh/ssh_setup.dart';
+import 'package:deckhand/core/storage/secure_store.dart';
 import 'package:deckhand/core/theme/theme_controller.dart';
 import 'package:deckhand/features/settings/widgets/color_picker.dart';
 import 'package:deckhand/features/settings/widgets/color_slider.dart';
+import 'package:deckhand/features/settings/widgets/rows.dart';
 import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +28,7 @@ void main() {
     expect(find.text('Test Coolify'), findsOneWidget);
     expect(find.textContaining(mock.url), findsOneWidget);
     for (final (row, page) in [
-      ('Team and members', 'Team'),
+      ('Team and members', 'General'),
       ('API and MCP', 'MCP server'),
       ('Appearance', 'Accent colour'),
       ('About', 'Open source licences'),
@@ -31,28 +41,42 @@ void main() {
     }
   });
 
-  appTest('every row of the hub leads to a page', (tester) async {
+  appTest('every row of the hub opens a page with the same name', (tester) async {
     final (app, _) = await start(tester, Routes.more, shape: (const Size(390, 4000), 1, Brightness.light));
     final rows = [for (final r in tester.widgetList<AppRow>(find.byType(AppRow))) r.title];
     expect(rows, hasLength(22));
     for (final row in rows.skip(1)) {
       await tap(tester, find.text(row), rounds: 4);
       expect(app.read(routerProvider).state.uri.path, isNot(Routes.more), reason: row);
-      expect(find.text('This page is not here'), findsNothing, reason: row);
+      expect(tester.widget<AppPage>(find.byType(AppPage).last).title, row);
       app.read(routerProvider).go(Routes.more);
       await settle(tester, rounds: 3);
     }
   });
 
   group('appearance', () {
-    appTest('applies at once and is kept', (tester) async {
+    appTest('is rows first, shows a choice in the form, and keeps it on Save', (tester) async {
       final (app, _) = await start(tester, '/more/appearance');
-      await tap(tester, find.text('Dark'));
-      await tap(tester, find.text('Teal'));
-      await tap(tester, find.text('Black'));
-      final c = tester.element(find.text('Surfaces')).c;
-      expect(c.dark, true);
-      expect(c.app, Colors.black);
+      expect(find.byType(ChoiceRow), findsNothing);
+      expect(find.byType(AppSegmented<ThemeMode>), findsNothing);
+      final before = app.read(themeProvider);
+      Future<void> choose() async {
+        await tap(tester, button('Edit'));
+        await tap(tester, find.text('Dark'));
+        await tap(tester, find.text('Teal'));
+        await tap(tester, find.text('Black'));
+        final c = tester.element(find.text('Example app')).c;
+        expect((c.dark, c.app), (true, Colors.black));
+        expect(app.read(themeProvider), same(before));
+      }
+
+      await choose();
+      await tap(tester, button('Cancel'));
+      expect(app.read(themeProvider), same(before));
+      await choose();
+      await tap(tester, button('Save'));
+      expect(find.text('Teal'), findsOneWidget);
+      expect(tester.element(find.text('Surfaces')).c.app, Colors.black);
       app.invalidate(themeProvider);
       final kept = app.read(themeProvider);
       expect((kept.mode, kept.accentId, kept.surface), (ThemeMode.dark, 'teal', SurfaceStyle.black));
@@ -60,19 +84,19 @@ void main() {
 
     appTest('a custom colour by hex and by slider', (tester) async {
       final (app, _) = await start(tester, '/more/appearance');
+      await tap(tester, button('Edit'));
       await tap(tester, find.text('Custom'));
       await type(tester, 'Hex', 'nonsense');
       expect(find.textContaining('Use six digits'), findsOneWidget);
       await type(tester, 'Hex', '#2563eb');
-      expect(app.read(themeProvider).accent, const Color(0xFF2563EB));
+      expect(tester.element(find.text('Example app')).c.accent, const Color(0xFF2563EB));
       // All the way left is hue 0: red.
       final hue = find.widgetWithText(ColorSlider, 'Hue');
       await tester.tapAt(tester.getBottomLeft(hue) + const Offset(2, -20));
       await settle(tester, rounds: 3);
+      await tap(tester, button('Save'));
       final red = app.read(themeProvider).accent;
       expect(HSVColor.fromColor(red).hue, 0);
-      expect(find.text(hexOf(red)), findsOneWidget);
-      await tap(tester, button('Done'));
       expect(find.text('Custom ${hexOf(red)}'), findsOneWidget);
     });
 
@@ -168,6 +192,46 @@ void main() {
       await tap(tester, find.text('Open source licences'));
       expect(find.byType(LicensePage), findsOneWidget);
     });
+  });
+
+  appTest('signing out names the servers that still allow the SSH key', (tester) async {
+    final (app, _) = await start(tester, '/more/connections');
+    Future<void> ask() async {
+      await tap(tester, find.text('Test Coolify').last);
+      await tap(tester, find.text('Sign out'));
+    }
+
+    await ask();
+    expect(find.textContaining('SSH key'), findsNothing);
+    await tap(tester, button('Cancel'));
+    await tester.runAsync(() => app.read(phoneKeysProvider).loadOrCreate());
+    final setup = SshSetup(
+      target: const SshTarget(serverUuid: 'box', host: 'box.example.com', port: 22, user: 'me'),
+      hostKey: const HostKey(type: 'ssh-ed25519', fingerprint: 'SHA256:FAKE'),
+      trustedAt: DateTime(2027),
+    );
+    await app.read(secureStoreProvider).write('${SshSetupController.storagePrefix}test.box', setup.encode());
+    await ask();
+    expect(find.textContaining("go on allowing this phone's SSH key: ${setup.place}"), findsOneWidget);
+    await tap(tester, button('Sign out'));
+    expect(app.read(sessionProvider).value!.connections, isEmpty);
+    expect(app.read(oldKeysProvider).value!.single.places, [setup.place]);
+  });
+
+  appTest('old SSH access is listed under Connections until it is removed', (tester) async {
+    final (app, _) = await start(tester, '/more/connections');
+    expect(find.text('Old SSH access'), findsNothing);
+    final old = [
+      {
+        'key': 'ssh-ed25519 ${'A' * 68}',
+        'places': ['me@box.example.com'],
+      },
+    ];
+    await app.read(secureStoreProvider).write(OldKeys.storageKey, jsonEncode(old));
+    app.invalidate(oldKeysProvider);
+    await settle(tester);
+    await tap(tester, button('How to remove it'));
+    expect(find.text('me@box.example.com'), findsOneWidget);
   });
 
   appTest('Lock now locks', (tester) async {

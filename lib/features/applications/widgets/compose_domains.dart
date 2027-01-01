@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/api/api_client.dart';
 import '../../../ui/ui.dart';
 import '../data/application.dart';
 
 /// Domains of a Docker Compose application, which belong to its services.
-/// [onSave] gets every service, because Coolify replaces the whole list.
+/// [onSave] gets every service of the file, because Coolify replaces the whole list.
 class ComposeDomainsSection extends StatelessWidget {
   const ComposeDomainsSection({super.key, required this.services, required this.onSave});
   final List<ComposeService> services;
@@ -26,19 +27,39 @@ class ComposeDomainsSection extends StatelessWidget {
         FieldSpec('redirect', 'www redirect', kind: FieldKind.select, options: redirectOptions),
       ],
       changesOnly: false,
-      onSave: (v) => onSave([
-        for (final x in services)
-          if (x.name == s.name)
-            {
-              'name': x.name,
-              'domain': splitDomains(v['docker_compose_domains'] as String?).join(','),
-              'redirect': v['redirect'],
-            }
-          else
-            {'name': x.name, 'domain': x.domains.join(','), 'redirect': ?x.redirect},
-      ]),
+      onSave: (v) async {
+        await _askToDrop(context);
+        await onSave([
+          for (final x in services.where((x) => x.inFile))
+            if (x.name == s.name)
+              {
+                'name': x.name,
+                'domain': splitDomains(v['docker_compose_domains'] as String?).join(','),
+                'redirect': v['redirect'],
+              }
+            else
+              {'name': x.name, 'domain': x.domains.join(','), 'redirect': ?x.redirect},
+        ]);
+      },
     );
     if (ok && context.mounted) toast(context, 'Saved', tone: Tone.success);
+  }
+
+  /// Coolify only keeps domains of services that are in the file, and says nothing about the others.
+  Future<void> _askToDrop(BuildContext context) async {
+    final lost = [
+      for (final x in services)
+        if (!x.inFile) '${x.name}: ${x.domains.join(', ')}',
+    ];
+    if (lost.isEmpty) return;
+    final ok = await confirmAction(
+      context,
+      title: 'Some domains will be removed',
+      text: 'These services are not in the Compose file, so Coolify drops their domains:\n${lost.join('\n')}',
+      button: 'Save anyway',
+      danger: true,
+    );
+    if (ok == null) throw const ApiException(ApiErrorKind.validation, 'Not saved.');
   }
 
   @override
@@ -57,8 +78,13 @@ class ComposeDomainsSection extends StatelessWidget {
               for (final s in services)
                 AppRow(
                   title: s.name,
-                  subtitle: Text(s.domains.isEmpty ? 'No domain' : s.domains.join('\n')),
-                  onTap: () => _edit(context, s),
+                  subtitle: Text(
+                    [
+                      if (s.domains.isEmpty) 'No domain' else ...s.domains,
+                      if (!s.inFile) 'Not in the Compose file. The next save removes it.',
+                    ].join('\n'),
+                  ),
+                  onTap: s.inFile ? () => _edit(context, s) : null,
                 ),
             ],
           ),

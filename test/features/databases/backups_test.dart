@@ -121,7 +121,7 @@ void main() {
     await tester.scrollUntilVisible(find.textContaining('Backups ('), 200, scrollable: find.byType(Scrollable).first);
     await tap(tester, find.text('Failed'));
     expect(find.text('Message'), findsOneWidget);
-    await tap(tester, button('Delete'));
+    await tap(tester, button('Delete backup'));
     expect(tester.widget<AppButton>(button('Delete').last).onPressed, isNull, reason: 'the name comes first');
     await typeName(tester, 'shop-postgres');
     await tap(tester, button('Delete').last);

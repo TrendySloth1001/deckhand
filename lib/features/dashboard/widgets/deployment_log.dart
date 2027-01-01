@@ -1,10 +1,8 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/deployments.dart';
 
 /// The deployment's log with search, hidden lines, copy and share.
@@ -58,18 +56,8 @@ class _DeploymentLogState extends State<DeploymentLog> {
       button: 'Share',
     );
     if (yes == null || !mounted) return;
-    final box = _shareKey.currentContext?.findRenderObject() as RenderBox?;
     final name = 'deployment-${widget.detail.deployment.uuid}.txt';
-    await runAction(context, () async {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile.fromData(utf8.encode(_text), mimeType: 'text/plain')],
-          fileNameOverrides: [name],
-          // A tablet needs to know where to point the share panel.
-          sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
-        ),
-      );
-    });
+    await runAction(context, () => shareLog(_text, name: name, from: _shareKey.currentContext));
   }
 
   @override

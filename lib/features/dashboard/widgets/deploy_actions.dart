@@ -18,12 +18,15 @@ Future<void> cancelDeployment(BuildContext context, WidgetRef ref, Deployment d)
     danger: true,
   );
   if (yes == null || !context.mounted) return;
-  await runAction(context, () => ref.read(deploymentsApiProvider).cancel(d.uuid), done: 'Deployment cancelled');
+  // The row that asked can be gone by the time the answer comes, and its ref with it.
+  final app = ProviderScope.containerOf(context, listen: false);
+  final api = ref.read(deploymentsApiProvider);
+  await runAction(context, () => api.cancel(d.uuid), done: 'Deployment cancelled');
   // Also after an error: it has usually just ended by itself.
-  ref.invalidate(deploymentProvider(d.uuid));
-  ref.invalidate(runningDeploymentsProvider);
-  if (d.appUuid != null && ref.exists(deploymentHistoryProvider)) {
-    ref.read(deploymentHistoryProvider.notifier).refreshApp(d.appUuid!);
+  app.invalidate(deploymentProvider(d.uuid));
+  app.invalidate(runningDeploymentsProvider);
+  if (d.appUuid != null && app.exists(deploymentHistoryProvider)) {
+    app.read(deploymentHistoryProvider.notifier).refreshApp(d.appUuid!);
   }
 }
 
@@ -70,7 +73,7 @@ void _showResult(BuildContext context, DeployResult result, {bool replace = fals
   replace ? context.pushReplacement(route) : context.push(route);
 }
 
-/// Deploys a resource, or everything with a tag, with every choice Coolify's deploy call has.
+/// Deploys a resource, or the applications and services with a tag, with every choice Coolify's deploy call has.
 Future<void> startDeploy(BuildContext context, WidgetRef ref) async {
   List<ResourceSummary> resources = const [];
   List<({String uuid, String name})> tags = const [];
@@ -101,7 +104,7 @@ Future<void> startDeploy(BuildContext context, WidgetRef ref) async {
           kind: FieldKind.select,
           options: [
             Option('uuid', 'Resource'),
-            Option('tag', 'Tag', help: 'Everything that has the tag.'),
+            Option('tag', 'Tag', help: 'All applications and services with this tag.'),
           ],
         ),
       FieldSpec(

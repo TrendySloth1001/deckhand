@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
+import 'buttons.dart';
 
 /// A row in a list. Put several in an [AppRows] inside `AppSection(padded: false)`.
 class AppRow extends StatelessWidget {
@@ -17,8 +18,8 @@ class AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    // With large letters there is no room beside the title, so the trailing part moves under it.
-    final below = trailing != null && MediaQuery.textScalerOf(context).scale(14) / 14 > 1.4 && width < 600;
+    // With large letters there is no room beside the title, so words and badges move under it. A lone icon stays.
+    final below = trailing != null && context.largeText && width < 600 && !_onlyIcons(trailing!);
     final row = InkWell(
       onTap: onTap,
       child: ConstrainedBox(
@@ -29,7 +30,7 @@ class AppRow extends StatelessWidget {
             if (leading != null) ...[leading!, const SizedBox(width: 10)],
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.t.body.copyWith(fontWeight: FontWeight.w500)),
+                Text(title, maxLines: context.largeText ? null : 2, overflow: context.largeText ? null : TextOverflow.ellipsis, style: context.t.body.copyWith(fontWeight: FontWeight.w500)),
                 if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 2), child: DefaultTextStyle.merge(style: context.t.caption, child: subtitle!)),
                 if (below) Padding(padding: const EdgeInsets.only(top: 4), child: trailing!),
               ]),
@@ -46,6 +47,12 @@ class AppRow extends StatelessWidget {
     return Semantics(container: true, button: onTap == null ? null : true, child: row);
   }
 }
+
+bool _onlyIcons(Widget w) => switch (w) {
+      Icon() || IconButton() || AppIconButton() => true,
+      Row(:final children) => children.every(_onlyIcons),
+      _ => false,
+    };
 
 /// Rows with a hairline between them.
 class AppRows extends StatelessWidget {

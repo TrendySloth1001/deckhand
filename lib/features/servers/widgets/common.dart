@@ -6,6 +6,7 @@ import '../../../core/api/json.dart';
 import '../../../core/auth/app_lock.dart';
 import '../../../core/auth/session.dart';
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/items.dart';
 import '../data/servers_repository.dart';
 
@@ -65,11 +66,23 @@ FieldSpec secretField(
   emptyText: values.containsKey(key) ? 'Not set' : hiddenText,
 );
 
-FieldSpec numberField(String key, String label, {String? help, int min = 1, int? max}) => FieldSpec(
+/// A whole number. The [unit], such as "second" or "%", stands behind the value in the row and under the field.
+FieldSpec numberField(
+  String key,
+  String label, {
+  String? help,
+  String? unit,
+  int min = 1,
+  int? max,
+  String Function(Object?)? display,
+  bool Function(Map<String, Object?>)? visibleWhen,
+}) => FieldSpec(
   key,
   label,
   kind: FieldKind.number,
-  help: help,
+  help: unit == null ? help : [?help, unit == '%' ? 'In percent.' : 'In ${unit}s.'].join(' '),
+  display: display ?? (unit == null ? null : (v) => _withUnit(v, unit)),
+  visibleWhen: visibleWhen,
   required: true,
   validate: (v) => v is! num || v % 1 != 0
       ? 'Enter a whole number.'
@@ -78,7 +91,15 @@ FieldSpec numberField(String key, String label, {String? help, int min = 1, int?
       : null,
 );
 
-const cronHelp = 'A cron expression, or a word such as hourly, daily, weekly or monthly.';
+/// The form's changes with the two time fields of [key] turned into the one that Coolify takes.
+Map<String, Object?> scheduleChanges(Map<String, Object?> changes, String key, String? current) =>
+    changes.keys.any((k) => k.startsWith(key)) ? withSchedule(changes, current: current, key: key) : changes;
+
+String _withUnit(Object? v, String unit) {
+  final n = num.tryParse('${v ?? ''}');
+  if (n == null) return '';
+  return unit == '%' ? '$n%' : '$n ${n == 1 ? unit : '${unit}s'}';
+}
 
 /// Says which things only the website can do, and opens it there.
 class WebsiteSection extends ConsumerWidget {
@@ -97,7 +118,7 @@ class WebsiteSection extends ConsumerWidget {
         Text(text, style: context.t.dim),
         const SizedBox(height: 6),
         AppButton(
-          'Open Coolify',
+          'Open the website',
           icon: LucideIcons.externalLink,
           onPressed: () => openLink(context, '${ref.read(sessionProvider).value?.active?.baseUrl}$path'),
         ),

@@ -107,8 +107,8 @@ class IntegrationTokenScreen extends ConsumerWidget {
                   DetailRow('Used for', t.capabilityText),
                   const DetailRow('Token', null, emptyText: 'Set. Coolify never shows it again.'),
                   if (t.isCloudflare) ...[
-                    DetailRow('Make DNS records automatically', t.automaticDns == true ? 'On' : 'Off'),
-                    DetailRow('Use the Cloudflare proxy', t.proxiedDns == true ? 'On' : 'Off'),
+                    _onOff('automatic_dns', 'Make DNS records automatically', t.automaticDns),
+                    _onOff('proxied_dns', 'Use the Cloudflare proxy', t.proxiedDns),
                   ],
                   DetailRow('Added', dateTime(t.createdAt)),
                 ],
@@ -125,6 +125,9 @@ class IntegrationTokenScreen extends ConsumerWidget {
       ],
     );
   }
+
+  Widget _onOff(String key, String label, bool? on) =>
+      DetailRow.forField(FieldSpec(key, label, kind: FieldKind.toggle), on == true);
 
   Widget _zones(BuildContext context, WidgetRef ref, IntegrationToken t) => AppSection(
     title: 'DNS zones',

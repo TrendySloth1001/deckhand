@@ -25,12 +25,17 @@ FieldSpec secretField(
   );
 }
 
-/// Refuses to save when [keys] would be empty. One the token can't read may well be set, so it passes.
-void requireFilled(Json saved, Map<String, Object?> changes, Map<String, String> keys) {
+/// Refuses to save when [keys] would be empty. One that the token can't read may well be set, so it passes,
+/// unless this is [turningOn] what needs it: Coolify would save that without the secret, and nothing would be sent.
+void requireFilled(Json saved, Map<String, Object?> changes, Map<String, String> keys, {required bool turningOn}) {
   final after = {...saved, ...changes};
   final problems = {
     for (final MapEntry(:key, value: label) in keys.entries)
-      if (after.containsKey(key) && after.str(key) == null) key: '$label is needed.',
+      if (after.str(key) == null)
+        if (after.containsKey(key))
+          key: '$label is needed.'
+        else if (turningOn)
+          key: "$label is needed. Your token can't see whether one is saved.",
   };
   if (problems.isNotEmpty) {
     throw ApiException(ApiErrorKind.validation, 'Check the fields marked in red.', fieldErrors: problems);

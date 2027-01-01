@@ -16,7 +16,7 @@ List<FieldSpec> taskFields(ResourceRef resource, {ScheduledTask? task}) {
       emptyText: hidden ? 'Hidden. Reading it needs the read:sensitive permission.' : 'Not set',
       help: hidden ? 'Leave empty to keep the current command.' : null,
     ),
-    scheduleField,
+    ...timeFields("the server's timezone", current: task?.frequency),
     FieldSpec(
       'container',
       resource.kind == ResourceKind.service ? 'Part of the service' : 'Container',

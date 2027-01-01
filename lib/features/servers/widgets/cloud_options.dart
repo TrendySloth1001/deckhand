@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/json.dart';
+import '../../../core/auth/app_lock.dart';
 import '../../../ui/ui.dart';
 import '../data/cloud.dart';
 import '../data/items.dart';
@@ -64,7 +65,12 @@ class CloudOptionsSection extends ConsumerWidget {
             onChanged();
           },
         ),
-        for (final e in provider.extras.entries) _extras(context, e.key, e.value.$2),
+        for (final e in provider.extras.entries) _extras(context, e.key, e.value.$1, e.value.$2),
+        if (catalog.unread.contains(postInstallScripts)) ...[
+          const SizedBox(height: 12),
+          Text('Post-install scripts', style: context.t.section),
+          Text(_unread, style: context.t.caption),
+        ],
         if (catalog.scripts.isNotEmpty) ...[
           const SizedBox(height: 12),
           AppSelect<Object>(
@@ -77,12 +83,14 @@ class CloudOptionsSection extends ConsumerWidget {
             },
           ),
         ],
-        if (provider.cloudInit) ..._cloudInit(ref),
+        if (provider.cloudInit) ..._cloudInit(context, ref),
       ],
     ),
   );
 
-  Widget _extras(BuildContext context, String field, String label) {
+  static const _unread = "Could not be read with this token. You can create the server without.";
+
+  Widget _extras(BuildContext context, String field, String listName, String label) {
     final list = catalog.extras[field] ?? const <CloudExtra>[];
     final chosen = options.extras.putIfAbsent(field, () => {});
     return Padding(
@@ -91,7 +99,8 @@ class CloudOptionsSection extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(label, style: context.t.section),
-          if (list.isEmpty) Text('None in this account.', style: context.t.caption),
+          if (list.isEmpty)
+            Text(catalog.unread.contains(listName) ? _unread : 'None in this account.', style: context.t.caption),
           for (final x in list)
             AppSwitchRow(
               label: x.label,
@@ -107,7 +116,7 @@ class CloudOptionsSection extends ConsumerWidget {
     );
   }
 
-  List<Widget> _cloudInit(WidgetRef ref) {
+  List<Widget> _cloudInit(BuildContext context, WidgetRef ref) {
     final saved = [
       for (final s in ref.watch(itemsProvider(ItemKind.cloudInit)).value ?? const <Json>[])
         // Without read:sensitive the script itself is missing, so there is nothing to fill in.
@@ -121,7 +130,9 @@ class CloudOptionsSection extends ConsumerWidget {
           hint: 'Fill in a saved script',
           options: [for (final s in saved) Option(s.str('uuid') ?? '', s.str('name') ?? 'Script')],
           value: saved.where((s) => s.str('script') == options.script.text).firstOrNull?.str('uuid'),
-          onChanged: (v) {
+          onChanged: (v) async {
+            // A script can hold passwords, and it shows here once it is filled in.
+            if (!await ref.read(appLockProvider.notifier).confirm('Show this script') || !context.mounted) return;
             options.script.text = saved.firstWhere((s) => s.str('uuid') == v).str('script')!;
             onChanged();
           },

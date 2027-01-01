@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/app_lock.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/router.dart';
+import '../../../core/ssh/old_keys.dart';
+import '../../../core/ssh/old_keys_section.dart';
 import '../../../ui/ui.dart';
 import '../data/website.dart';
 import '../widgets/rows.dart';
@@ -46,16 +48,29 @@ class ConnectionsScreen extends ConsumerWidget {
     if (saved && context.mounted) toast(context, 'Token replaced. Revoke the old one in Coolify.', tone: Tone.success);
   }
 
+  static String _sshLeft(List<String> servers) =>
+      "These servers go on allowing this phone's SSH key: ${servers.join(', ')}. "
+      'You can take it off first, in the SSH setup of each server. '
+      'Otherwise Deckhand keeps the command that removes it, under Old SSH access.';
+
   Future<void> _signOut(BuildContext context, WidgetRef ref, Connection c) async {
     final session = ref.read(sessionProvider.notifier);
     final wasActive = ref.read(sessionProvider).value?.active?.id == c.id;
     final router = GoRouter.of(context);
+    var servers = const <String>[];
+    final known = await runAction(
+      context,
+      () async => servers = await ref.read(oldKeysProvider.notifier).placesOf(c.id),
+    );
+    if (!known) return;
+    if (!context.mounted) return;
     final chosen = await confirmAction(
       context,
       title: 'Sign out of ${c.name}?',
       text:
           'Deckhand forgets this Coolify and its token. The token itself keeps working '
-          'until you revoke it in Coolify, under Keys & Tokens, API Tokens.',
+          'until you revoke it in Coolify, under Keys & Tokens, API Tokens.'
+          '${servers.isEmpty ? '' : '\n\n${_sshLeft(servers)}'}',
       button: 'Sign out',
       danger: true,
       options: const [ConfirmOption('revoke', 'Then open API Tokens on the website')],
@@ -104,6 +119,7 @@ class ConnectionsScreen extends ConsumerWidget {
             ],
           ),
         ),
+        if (ref.watch(oldKeysProvider).value?.isNotEmpty ?? false) const OldKeysSection(),
         AppSection(
           title: 'App lock',
           child: Column(

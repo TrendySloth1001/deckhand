@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/auth/app_lock.dart';
 import '../../../../ui/ui.dart';
 import '../../data/application.dart';
 import '../../data/repository.dart';
@@ -28,7 +29,7 @@ class SourceSettings extends ConsumerWidget {
     if (ok == null || !context.mounted) return;
     await runAction(
       context,
-      () => saveApplication(context, ref, app.uuid, {pick.value.field: pick.value.uuid}),
+      () => saveApplication(context, ref, app, {pick.value.field: pick.value.uuid}),
       done: 'Git source changed',
     );
   }
@@ -150,10 +151,12 @@ class SourceSettings extends ConsumerWidget {
       button: 'Remove',
       danger: true,
     );
-    if (ok == null || !context.mounted) return;
+    if (ok == null || !await ref.read(appLockProvider.notifier).confirm('Remove the credentials') || !context.mounted) {
+      return;
+    }
     await runAction(
       context,
-      () => saveApplication(context, ref, app.uuid, {'git_https_password': null}),
+      () => saveApplication(context, ref, app, {'git_https_password': null}),
       done: 'Credentials removed',
     );
   }

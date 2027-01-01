@@ -123,14 +123,9 @@ const applicationAdvancedFields = [
 
 const databaseAdvancedFields = [_excluded, _logDrain];
 
+/// Asked when a database is made public.
 const publicFields = [
-  FieldSpec(
-    'is_public',
-    'Public',
-    kind: FieldKind.toggle,
-    help: 'Anyone who can reach the server can then try to sign in to this database.',
-  ),
-  FieldSpec('public_port', 'Public port', kind: FieldKind.number, hint: '5432', validate: _port),
+  FieldSpec('public_port', 'Public port', kind: FieldKind.number, hint: '5432', required: true, validate: _port),
   FieldSpec(
     'public_port_timeout',
     'Proxy timeout in seconds',

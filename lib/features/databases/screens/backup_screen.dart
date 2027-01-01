@@ -178,6 +178,11 @@ class _Delete extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => DangerZone(
     title: 'Delete schedule',
     text: 'Removes this schedule and the backups it made.',
-    action: AppButton('Delete schedule', kind: ButtonKind.danger, onPressed: () => _delete(context, ref)),
+    action: AppButton(
+      'Delete schedule',
+      icon: LucideIcons.trash2,
+      kind: ButtonKind.danger,
+      onPressed: () => _delete(context, ref),
+    ),
   );
 }

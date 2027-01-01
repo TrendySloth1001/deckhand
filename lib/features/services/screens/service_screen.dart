@@ -8,6 +8,7 @@ import '../../shared_resource/shared_resource.dart';
 import '../data/repository.dart';
 import '../data/service.dart';
 import '../widgets/action_bar.dart';
+import '../widgets/header.dart';
 import '../widgets/stack.dart';
 import 'compose_tab.dart';
 import 'logs_tab.dart';
@@ -53,15 +54,15 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
     final service = value.value;
     final place = ref.watch(servicePlaceProvider(widget.uuid)).value;
     final resource = service?.ref(place);
-    final links = service?.links ?? const <String>[];
     final logs = service != null && _tab == 'logs';
+    final actions = service == null ? null : ServiceActions(context, ref, service);
 
     return AppPage(
       title: service?.name ?? 'Service',
-      subtitle: service == null ? null : StatusBadge(service.status, small: true),
-      actions: [if (links.isNotEmpty) LinksButton(links)],
+      subtitle: service == null ? null : ServiceStatusLine(service.status, place),
+      actions: [if (actions != null) MoreButton(actions.menu)],
       tabs: AppTabs(tabs: _tabs, selected: _tab, onSelect: (t) => setState(() => _tab = t)),
-      bottomBar: service == null ? null : ServiceActionBar(service),
+      bottomBar: actions?.bar(),
       onRefresh: () {
         if (resource != null) refreshSections(ref, resource);
         return ref.refresh(provider.future);

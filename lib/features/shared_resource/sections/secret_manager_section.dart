@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api/json.dart';
+import '../../../core/auth/app_lock.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
@@ -62,6 +63,7 @@ class SecretManagerSection extends ConsumerWidget {
 
   Future<void> _unlink(BuildContext context, WidgetRef ref) async {
     final repository = ref.read(secretManagerProvider);
+    final lock = ref.read(appLockProvider.notifier);
     final ok = await confirmAction(
       context,
       title: 'Remove the secret manager?',
@@ -69,7 +71,7 @@ class SecretManagerSection extends ConsumerWidget {
       button: 'Remove',
       danger: true,
     );
-    if (ok == null || !context.mounted) return;
+    if (ok == null || !await lock.confirm('Remove the secret manager') || !context.mounted) return;
     await runAction(context, () => repository.unlink(resource), done: 'Removed');
     if (context.mounted) ref.invalidate(secretSourceProvider(resource));
   }

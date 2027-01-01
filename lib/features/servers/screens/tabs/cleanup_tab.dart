@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/api/json.dart';
+import '../../../../core/auth/app_lock.dart';
 import '../../../../core/format/format.dart';
 import '../../../../ui/ui.dart';
+import '../../../shared_resource/shared_resource.dart';
 import '../../data/server.dart';
 import '../../data/servers_repository.dart';
 import '../../widgets/common.dart';
@@ -14,6 +16,7 @@ class CleanupTab extends ConsumerWidget {
   const CleanupTab(this.server, {super.key});
   final Server server;
 
+  static const _when = 'docker_cleanup_frequency';
   PartKey get _part => (server.uuid, ServerPart.cleanup);
 
   Future<void> _run(BuildContext context, WidgetRef ref, Json now) async {
@@ -37,6 +40,10 @@ class CleanupTab extends ConsumerWidget {
       ],
     );
     if (chosen == null || !context.mounted) return;
+    if (chosen.contains('volumes') &&
+        (!await ref.read(appLockProvider.notifier).confirm('Delete unused volumes') || !context.mounted)) {
+      return;
+    }
     await runAction(
       context,
       () => ref
@@ -53,25 +60,32 @@ class CleanupTab extends ConsumerWidget {
     builder: (context, s) => [
       EditableSection(
         title: 'Schedule',
-        values: s,
+        values: {
+          ...s,
+          ...timeValues(s.str(_when), key: _when),
+        },
         extraActions: [AppButton('Run now', icon: LucideIcons.play, onPressed: () => _run(context, ref, s))],
-        onSave: (changes) => ref.savePart(_part, changes),
+        onSave: (changes) => ref.savePart(_part, scheduleChanges(changes, _when, s.str(_when))),
         fields: [
-          const FieldSpec('docker_cleanup_frequency', 'Cleanup frequency', required: true, help: cronHelp),
+          ...timeFields(
+            server.settings.str('server_timezone') ?? "the server's time zone",
+            key: _when,
+            label: 'Cleanup frequency',
+            current: s.str(_when),
+          ),
           const FieldSpec(
             'force_docker_cleanup',
             'Cleanup trigger',
             kind: FieldKind.select,
             options: [Option(true, 'On every schedule'), Option(false, 'When the disk threshold is passed')],
           ),
-          FieldSpec(
+          numberField(
             'docker_cleanup_threshold',
             'Disk threshold',
-            kind: FieldKind.number,
-            required: true,
-            help: 'Percent of the disk in use.',
+            unit: '%',
+            max: 99,
+            help: 'How full the disk has to be.',
             visibleWhen: (v) => v['force_docker_cleanup'] == false,
-            display: (v) => '$v%',
           ),
         ],
       ),

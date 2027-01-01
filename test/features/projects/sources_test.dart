@@ -23,6 +23,17 @@ void main() {
     expect(find.text('renamed-app'), findsWidgets);
   });
 
+  screenTest('a new web address keeps the API address', (tester) async {
+    final mock = await startMock(tester);
+    final before = (await listOf(tester, mock, '/github-apps')).firstWhere((a) => a['id'] == 2)['api_url'];
+    await openScreen(tester, mock, '$sources/github/2');
+    await tapOn(tester, find.text('Edit').first);
+    await type(tester, 'HTML URL', 'https://git.example.org');
+    await tapText(tester, 'Save');
+    final now = (await listOf(tester, mock, '/github-apps')).firstWhere((a) => a['id'] == 2);
+    expect((now['html_url'], now['api_url']), ('https://git.example.org', before));
+  });
+
   screenTest('shows repositories and branches', (tester) async {
     final mock = await startMock(tester);
     await openScreen(tester, mock, '$sources/github/2');

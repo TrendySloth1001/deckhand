@@ -15,11 +15,12 @@ Future<void> editEnvsAsText(
   List<EnvVar> envs, {
   bool preview = false,
 }) async {
-  if (!await ref.read(appLockProvider.notifier).confirm('Show all variables') || !context.mounted) return;
+  final lock = ref.read(appLockProvider.notifier);
+  if (!await lock.confirm('Show all variables') || !context.mounted) return;
   final saved = await showAppSheet<bool>(
     context,
     dismissible: false,
-    builder: (_) => _BulkSheet(scope, envs, preview, ref.read(envRepositoryProvider)),
+    builder: (_) => _BulkSheet(scope, envs, preview, ref.read(envRepositoryProvider), lock),
   );
   if (!context.mounted) return;
   // Null or false can still follow a save that stopped halfway.
@@ -28,11 +29,12 @@ Future<void> editEnvsAsText(
 }
 
 class _BulkSheet extends StatefulWidget {
-  const _BulkSheet(this.scope, this.envs, this.preview, this.repository);
+  const _BulkSheet(this.scope, this.envs, this.preview, this.repository, this.lock);
   final EnvScope scope;
   final List<EnvVar> envs;
   final bool preview;
   final EnvRepository repository;
+  final AppLock lock;
   @override
   State<_BulkSheet> createState() => _BulkSheetState();
 }
@@ -62,6 +64,10 @@ class _BulkSheetState extends State<_BulkSheet> {
 
   Future<void> _save() async {
     final r = _review!;
+    if (r.remove.isNotEmpty) {
+      final ok = await widget.lock.confirm('Delete ${count(r.remove.length, 'variable')}');
+      if (!ok || !mounted) return;
+    }
     setState(() {
       _saving = true;
       _problem = null;

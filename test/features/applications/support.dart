@@ -1,5 +1,8 @@
 import 'package:deckhand/core/api/api_client.dart';
+import 'package:deckhand/core/auth/app_lock.dart';
 import 'package:deckhand/core/router.dart';
+import 'package:deckhand/core/storage/prefs.dart';
+import 'package:deckhand/core/storage/secure_store.dart';
 import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,6 +42,13 @@ class AppTester {
     await tester.pump();
   }
 
+  /// From now on [owner] answers when the app asks who is holding the phone.
+  void answeredBy(DeviceAuth owner) => container.updateOverrides([
+    prefsProvider.overrideWithValue(container.read(prefsProvider)),
+    secureStoreProvider.overrideWithValue(container.read(secureStoreProvider)),
+    deviceAuthProvider.overrideWithValue(owner),
+  ]);
+
   /// Reads the mock's own state, past the app.
   Future<T> ask<T>(Future<T> Function(ApiClient api) call) async => (await tester.runAsync(() => call(api))) as T;
   Future<Map<String, dynamic>> app(String name) => ask((api) => api.getObject('/applications/${uid(name)}'));
@@ -73,6 +83,18 @@ class AppTester {
   Future<void> show(Finder finder) async {
     await tester.scrollUntilVisible(finder, 250, scrollable: find.byType(Scrollable).last);
     await tester.pump();
+  }
+}
+
+/// Says no to every question, and remembers them.
+class Stranger implements DeviceAuth {
+  final asked = <String>[];
+  @override
+  Future<bool> available() async => true;
+  @override
+  Future<bool> confirm(String reason) async {
+    asked.add(reason);
+    return false;
   }
 }
 

@@ -169,15 +169,23 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
 
   Widget _domains(AppInfo app, AppPreview p) {
     if (app.isCompose) {
-      final saved = {for (final s in p.services) s.name: s};
       return ComposeDomainsSection(
-        services: [for (final s in app.composeServices) saved[s.name] ?? ComposeService(s.name, const [], null)],
-        onSave: (list) => _save({'docker_compose_domains': list}),
+        services: [
+          for (final s in app.servicesWith(p.services))
+            if (!s.isDatabase) s.withPorts(p.ports),
+        ],
+        // One name that Coolify doesn't accept fails the whole request, so services with nothing to keep are left out.
+        onSave: (list) => _save({
+          'docker_compose_domains': [
+            for (final s in list)
+              if (s['domain'] != '' || s['redirect'] != null) s,
+          ],
+        }),
       );
     }
     return EditableSection(
       title: 'Domains',
-      values: {'domains': p.ownDomains.join('\n')},
+      values: {'domains': p.ownDomains.map(p.ports.put).join('\n')},
       savedText: 'Saved. Deploy to use it.',
       fields: const [
         FieldSpec(
@@ -185,7 +193,7 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
           'Domains',
           kind: FieldKind.multiline,
           hint: 'https://',
-          help: 'One per line.',
+          help: 'One per line. Add a port, as in https://app.example.com:3000, if it goes to another one.',
           emptyText: 'None',
         ),
       ],

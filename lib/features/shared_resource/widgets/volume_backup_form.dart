@@ -28,9 +28,11 @@ String? _whole(Object? v) => v is num && v >= 0 && v == v.toInt() ? null : 'Use 
 String? _timeout(Object? v) => v is num && v >= 60 && v <= 36000 ? null : 'Use 60 to 36000 seconds.';
 String? _alert(Object? v) => v is num && v >= 0 && v <= 365 ? null : 'Use 0 to 365 days.';
 
+/// [storages] are the ones to choose from. One that is saved but not usable now stays in the list,
+/// because what the form leaves out is removed from the schedule.
 List<FieldSpec> backupFields(List<S3Option> storages) => [
   const FieldSpec('enabled', 'On', kind: FieldKind.toggle),
-  scheduleField,
+  ...timeFields("the server's timezone"),
   const FieldSpec(
     'stop_during_backup',
     'Stop containers during the backup',
@@ -52,7 +54,14 @@ List<FieldSpec> backupFields(List<S3Option> storages) => [
     help: storages.isEmpty ? 'Add an S3 storage under More first.' : null,
     editable: storages.isNotEmpty,
   ),
-  for (final s in storages) FieldSpec('$_s3${s.uuid}', s.name, kind: FieldKind.toggle, visibleWhen: _toS3),
+  for (final s in storages)
+    FieldSpec(
+      '$_s3${s.uuid}',
+      s.usable ? s.name : '${s.name} (not usable)',
+      kind: FieldKind.toggle,
+      help: s.usable ? null : 'Fix it under More, Backup storage. Turning it off here stops copying to it.',
+      visibleWhen: _toS3,
+    ),
   const FieldSpec(
     'disable_local_backup',
     'Delete the local copy after upload',
@@ -87,10 +96,15 @@ List<FieldSpec> backupFields(List<S3Option> storages) => [
 
 Map<String, Object?> backupValues(Json? saved) => {
   ..._defaults,
-  for (final key in ['frequency', ..._defaults.keys])
+  for (final key in _defaults.keys)
     if (saved?[key] != null) key: saved![key],
-  for (final uuid in saved?['s3_storage_uuids'] is List ? saved!['s3_storage_uuids'] as List : const [])
-    '$_s3$uuid': true,
+  ...timeValues(saved?.str('frequency')),
+  for (final uuid in _savedStorages(saved)) '$_s3$uuid': true,
+};
+
+List<Object?> _savedStorages(Json? saved) => switch (saved?['s3_storage_uuids']) {
+  final List<Object?> uuids => uuids,
+  _ => const [],
 };
 
 /// Sets up a schedule, or replaces it. [known] are the settings as far as the app has them.
@@ -103,9 +117,14 @@ Future<void> editVolumeBackup(
 }) async {
   final repository = ref.read(volumeBackupRepositoryProvider);
   var storages = const <S3Option>[];
-  if (!await runAction(context, () async => storages = await ref.read(usableS3Provider.future)) || !context.mounted) {
+  if (!await runAction(context, () async => storages = await ref.read(s3OptionsProvider.future)) || !context.mounted) {
     return;
   }
+  final saved = _savedStorages(known);
+  storages = [
+    for (final s in storages)
+      if (s.usable || saved.contains(s.uuid)) s,
+  ];
   final ok = await showFormSheet(
     context,
     title: exists ? 'Replace backup schedule' : 'Set up backups',
@@ -122,8 +141,15 @@ Future<void> editVolumeBackup(
           if (e.key.startsWith(_s3) && e.value == true) e.key.substring(_s3.length),
       ];
       if (toS3 && chosen.isEmpty) throw const FormatException('Choose at least one S3 storage.');
+      final broken = storages.where((s) => !s.usable && chosen.contains(s.uuid)).firstOrNull;
+      if (toS3 && broken != null) {
+        throw FormatException(
+          "Coolify can't use ${broken.name} now, so it won't save this schedule. "
+          'Fix it under More, Backup storage, or turn it off here to stop copying to it.',
+        );
+      }
       return repository.save(key, {
-        for (final e in v.entries)
+        for (final e in withSchedule(v).entries)
           if (!e.key.startsWith(_s3) && e.value != null) e.key: e.value,
         if (toS3) 's3_storage_uuids': chosen,
       });

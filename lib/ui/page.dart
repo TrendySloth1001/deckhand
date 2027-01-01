@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -62,35 +64,41 @@ class AppPage extends StatelessWidget {
       );
       if (onRefresh != null) content = RefreshIndicator(onRefresh: onRefresh!, color: c.accentText, backgroundColor: c.raised, child: content);
     }
-    return Scaffold(
-      backgroundColor: c.app,
-      appBar: AppBar(
+    final width = narrow ? 720.0 : Breaks.maxContent;
+    return LayoutBuilder(builder: (context, box) {
+      // On a wide screen the title, tabs and bottom buttons keep to the same column as the content.
+      final side = math.max(0.0, (box.maxWidth - width) / 2);
+      return Scaffold(
         backgroundColor: c.app,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        leading: canPop ? BackButton(color: c.fgDim) : null,
-        titleSpacing: canPop ? 0 : 16,
-        centerTitle: false,
-        toolbarHeight: subtitle == null ? 52 : 62,
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(header: true, child: titleWidget ?? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.t.page.copyWith(fontSize: canPop ? 17 : 20))),
-            if (subtitle != null) DefaultTextStyle.merge(style: context.t.caption, maxLines: 1, overflow: TextOverflow.ellipsis, child: subtitle!),
-          ],
+        appBar: AppBar(
+          backgroundColor: c.app,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          automaticallyImplyLeading: false,
+          leadingWidth: kToolbarHeight + side,
+          leading: canPop ? Padding(padding: EdgeInsets.only(left: side), child: BackButton(color: c.fgDim)) : null,
+          titleSpacing: canPop ? 0 : 16 + side,
+          centerTitle: false,
+          toolbarHeight: subtitle == null ? 52 : 62,
+          title: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(header: true, child: titleWidget ?? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.t.page.copyWith(fontSize: canPop ? 17 : 20))),
+              if (subtitle != null) DefaultTextStyle.merge(style: context.t.caption, maxLines: 1, overflow: TextOverflow.ellipsis, child: subtitle!),
+            ],
+          ),
+          actions: [...actions, SizedBox(width: 4 + side)],
+          bottom: tabs?._inset(side) ?? PreferredSize(preferredSize: const Size.fromHeight(1), child: Container(height: 1, color: c.cardBorder)),
         ),
-        actions: [...actions, const SizedBox(width: 4)],
-        bottom: tabs ?? PreferredSize(preferredSize: const Size.fromHeight(1), child: Container(height: 1, color: c.cardBorder)),
-      ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: body != null ? double.infinity : (narrow ? 720 : Breaks.maxContent)), child: content),
-      ),
-      bottomNavigationBar: bottomBar == null ? null : SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8), child: bottomBar)),
-    );
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(constraints: BoxConstraints(maxWidth: body != null ? double.infinity : width), child: content),
+        ),
+        bottomNavigationBar: bottomBar == null ? null : SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(12 + side, 6, 12 + side, 8), child: bottomBar)),
+      );
+    });
   }
 }
 
@@ -104,10 +112,15 @@ class AppTab {
 
 /// A scrolling row of sections, used in place of the website's settings sidebar.
 class AppTabs extends StatefulWidget implements PreferredSizeWidget {
-  const AppTabs({super.key, required this.tabs, required this.selected, required this.onSelect});
+  const AppTabs({super.key, required this.tabs, required this.selected, required this.onSelect, this.side = 0});
   final List<AppTab> tabs;
   final String selected;
   final ValueChanged<String> onSelect;
+
+  /// Empty space before the first tab, to line it up with the page.
+  final double side;
+
+  AppTabs _inset(double side) => AppTabs(key: key, tabs: tabs, selected: selected, onSelect: onSelect, side: side);
 
   @override
   Size get preferredSize => const Size.fromHeight(45);
@@ -145,7 +158,7 @@ class _AppTabsState extends State<AppTabs> {
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.cardBorder))),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: EdgeInsets.symmetric(horizontal: 8 + widget.side),
         child: Row(children: [
           for (final t in widget.tabs)
             Semantics(
@@ -192,7 +205,5 @@ class ActionBar extends StatelessWidget {
   const ActionBar({super.key, required this.buttons});
   final List<AppButton> buttons;
   @override
-  Widget build(BuildContext context) => Row(children: [
-        for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: b)],
-      ]);
+  Widget build(BuildContext context) => ButtonRow(buttons: buttons);
 }

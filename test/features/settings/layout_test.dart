@@ -40,9 +40,10 @@ void main() {
       expect(find.byType(AppSwitchRow), findsWidgets);
       await tap(tester, find.byTooltip('Close'));
       await start(tester, '/more/appearance', shape: shape);
+      await tap(tester, button('Edit'));
       await tap(tester, find.text('Custom'));
       expect(find.text('Saturation'), findsOneWidget);
-      await tap(tester, button('Done'));
+      await tap(tester, button('Save'));
       await start(tester, '/more/connections', shape: shape);
       await tap(tester, find.text('Test Coolify').last);
       await tap(tester, find.text('Sign out'));

@@ -56,11 +56,15 @@ class PhoneKeys {
   /// Two screens asking at once must not end up with different keys.
   Future<PhoneKey> loadOrCreate() => _creating ??= _loadOrCreate().whenComplete(() => _creating = null);
 
-  Future<PhoneKey> _loadOrCreate() async {
-    final existing = await load();
-    if (existing != null) return existing;
+  Future<PhoneKey> _loadOrCreate() async => await load() ?? await replace();
+
+  /// Makes a new key and drops the old one. Every server has to allow the new one first: see OldKeys.replace.
+  Future<PhoneKey> replace() async {
     final seed = await (await Ed25519().newKeyPair()).extractPrivateKeyBytes();
     await _store.write(storageKey, base64.encode(seed));
     return PhoneKey._fromSeed(seed);
   }
+
+  /// Drops the private half. What was allowed on servers is useless without it.
+  Future<void> forget() => _store.delete(storageKey);
 }

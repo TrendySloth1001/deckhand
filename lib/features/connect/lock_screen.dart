@@ -29,7 +29,14 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
     // Renews the API client as soon as the connection changes. Without a listener, the next page would
     // renew it while being drawn, which Flutter refuses. It fails while signed out, which is fine.
     ref.listenManual(apiProvider, (_, _) {}, onError: (_, _) {});
-    _life = AppLifecycleListener(onInactive: () => setState(() => _away = true), onResume: () => setState(() => _away = false));
+    _life = AppLifecycleListener(onInactive: () => setState(() => _away = true), onResume: _back);
+  }
+
+  /// Stays covered until it is clear whether the app was away for too long.
+  Future<void> _back() async {
+    await ref.read(appLockProvider.notifier).settled;
+    final now = WidgetsBinding.instance.lifecycleState;
+    if (mounted && (now == null || now == AppLifecycleState.resumed)) setState(() => _away = false);
   }
 
   @override

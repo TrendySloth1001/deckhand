@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -6,18 +7,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
 import '../api/json.dart';
+import '../device/temp_files.dart';
+import '../ssh/old_keys.dart';
+import '../ssh/phone_key.dart';
+import '../ssh/ssh_setup.dart';
 import '../storage/secure_store.dart';
 
 /// One Coolify this phone is signed in to.
 @immutable
 class Connection {
-  const Connection({required this.id, required this.name, required this.baseUrl, required this.token, this.teamName, this.version});
+  const Connection({required this.id, required this.name, required this.baseUrl, required this.token, this.teamId, this.teamName, this.version});
 
   factory Connection.fromJson(Json j) => Connection(
         id: j['id'] as String,
         name: j['name'] as String,
         baseUrl: j['baseUrl'] as String,
         token: j['token'] as String,
+        teamId: j['teamId'] as int?,
         teamName: j['teamName'] as String?,
         version: j['version'] as String?,
       );
@@ -28,21 +34,27 @@ class Connection {
   /// Scheme, host and port only, for example https://coolify.example.com
   final String baseUrl;
   final String token;
+
+  /// Names can be used twice on one Coolify. Null for a connection saved before this was kept.
+  final int? teamId;
   final String? teamName;
   final String? version;
 
   String get host => Uri.parse(baseUrl).host;
 
-  Connection copyWith({String? name, String? token, String? teamName, String? version}) => Connection(
+  bool isTeam(int? id, String? name) => teamId != null && id != null ? teamId == id : teamName == name;
+
+  Connection copyWith({String? name, String? token, int? teamId, String? teamName, String? version}) => Connection(
         id: id,
         name: name ?? this.name,
         baseUrl: baseUrl,
         token: token ?? this.token,
+        teamId: teamId ?? this.teamId,
         teamName: teamName ?? this.teamName,
         version: version ?? this.version,
       );
 
-  Json toJson() => {'id': id, 'name': name, 'baseUrl': baseUrl, 'token': token, 'teamName': teamName, 'version': version};
+  Json toJson() => {'id': id, 'name': name, 'baseUrl': baseUrl, 'token': token, 'teamId': teamId, 'teamName': teamName, 'version': version};
 
   /// Leaves the token out, so a stray log line can't leak it.
   @override
@@ -86,7 +98,10 @@ class SessionController extends AsyncNotifier<Session> {
   SecureStore get _store => ref.read(secureStoreProvider);
 
   @override
-  Future<Session> build() async {
+  Future<Session> build() => _read();
+
+  /// Throws when the phone's storage can't be read, which can pass.
+  Future<Session> _read() async {
     final raw = await _store.read(_key);
     if (raw == null) return const Session();
     try {
@@ -101,6 +116,25 @@ class SessionController extends AsyncNotifier<Session> {
     }
   }
 
+  /// The saved connections. Reads them again if that failed at the start, because saving replaces all of them.
+  Future<Session> _kept() async {
+    if (state.value case final s?) return s;
+    try {
+      return await _read();
+    } catch (_) {
+      throw const ApiException(ApiErrorKind.other, "The connections saved on this phone can't be read, so nothing was changed. Try again.");
+    }
+  }
+
+  /// Gives up on storage that stays unreadable. Every token and key on this phone is gone after this.
+  Future<void> startAgain() async {
+    await _store.deleteAll('');
+    ref
+      ..invalidate(phoneKeysProvider)
+      ..invalidate(oldKeysProvider)
+      ..invalidateSelf();
+  }
+
   Future<void> _save(Session s) async {
     await _store.write(_key, jsonEncode({'connections': [for (final c in s.connections) c.toJson()], 'activeId': s.activeId}));
     state = AsyncData(s);
@@ -110,22 +144,23 @@ class SessionController extends AsyncNotifier<Session> {
   Future<void> signIn({required String address, required String token, String? name}) async {
     final baseUrl = normaliseAddress(address);
     final t = token.trim();
-    final (team, version) = await _check(baseUrl, t);
-    final s = state.value ?? const Session();
-    final same = s.connections.where((c) => c.baseUrl == baseUrl && c.teamName == team).firstOrNull;
+    final (teamId, team, version) = await _check(baseUrl, t);
+    final s = await _kept();
+    final same = s.connections.where((c) => c.baseUrl == baseUrl && c.isTeam(teamId, team)).firstOrNull;
     final given = name?.trim() ?? '';
     final c = Connection(
       id: same?.id ?? List.generate(16, (_) => Random.secure().nextInt(16).toRadixString(16)).join(),
       name: given.isNotEmpty ? given : same?.name ?? Uri.parse(baseUrl).host,
       baseUrl: baseUrl,
       token: t,
+      teamId: teamId,
       teamName: team,
       version: version,
     );
     await _save(Session(connections: [for (final o in s.connections) if (o.id != c.id) o, c], activeId: c.id));
   }
 
-  Future<(String?, String?)> _check(String baseUrl, String token) async {
+  Future<(int?, String?, String?)> _check(String baseUrl, String token) async {
     final api = ApiClient(baseUrl: baseUrl, token: token);
     try {
       final team = await api.getObject('/teams/current');
@@ -135,7 +170,7 @@ class SessionController extends AsyncNotifier<Session> {
       } on ApiException {
         version = null;
       }
-      return (team.str('name'), version);
+      return (team.integer('id'), team.str('name'), version);
     } on ApiException catch (e) {
       throw switch (e.kind) {
         ApiErrorKind.unauthenticated => const ApiException(ApiErrorKind.unauthenticated, "Coolify didn't accept this token. Copy it again, including the number and | at the start."),
@@ -150,8 +185,15 @@ class SessionController extends AsyncNotifier<Session> {
   Future<void> replaceToken(String id, String token) async {
     final s = state.requireValue;
     final c = s.connections.firstWhere((c) => c.id == id);
-    final (team, version) = await _check(c.baseUrl, token.trim());
-    final next = c.copyWith(token: token.trim(), teamName: team, version: version);
+    final (teamId, team, version) = await _check(c.baseUrl, token.trim());
+    if (!c.isTeam(teamId, team)) {
+      // Keeping the name would make it look like the same servers.
+      throw ApiException(
+        ApiErrorKind.validation,
+        'This token belongs to another team${team == null ? '' : ', $team'}. Nothing was changed. To use it, add it as a new connection.',
+      );
+    }
+    final next = c.copyWith(token: token.trim(), teamId: teamId, teamName: team, version: version);
     await _save(Session(connections: [for (final o in s.connections) o.id == id ? next : o], activeId: s.activeId));
   }
 
@@ -163,10 +205,20 @@ class SessionController extends AsyncNotifier<Session> {
   Future<void> switchTo(String id) async => _save(Session(connections: state.requireValue.connections, activeId: id));
 
   /// Forgets a connection on this phone. The token stays valid until it is revoked in Coolify.
+  /// Another connection that is in use stays in use.
   Future<void> signOut(String id) async {
-    final left = [for (final c in state.requireValue.connections) if (c.id != id) c];
-    await _save(Session(connections: left, activeId: left.firstOrNull?.id));
+    final s = state.requireValue;
+    final left = [for (final c in s.connections) if (c.id != id) c];
+    // The servers go on allowing this phone's key, so where they are is kept until the key is taken off.
+    await ref.read(oldKeysProvider.notifier).beforeSignOut(id);
+    await _save(Session(connections: left, activeId: s.active?.id == id ? left.firstOrNull?.id : s.active?.id));
     // Addresses and fingerprints saved for its servers go too.
-    await _store.deleteAll('ssh.server.v1.$id.');
+    await _store.deleteAll('${SshSetupController.storagePrefix}$id.');
+    // Nothing needs the key any more, and without its private half it opens nothing.
+    if (left.isEmpty) {
+      await ref.read(phoneKeysProvider).forget();
+      ref.invalidate(phoneKeysProvider);
+    }
+    unawaited(wipeTempFiles());
   }
 }

@@ -1,5 +1,7 @@
 import 'package:deckhand/core/api/api_client.dart';
+import 'package:deckhand/core/auth/app_lock.dart';
 import 'package:deckhand/core/router.dart';
+import 'package:deckhand/app.dart';
 import 'package:deckhand/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +18,20 @@ export 'package:flutter_test/flutter_test.dart';
 
 export '../../../tool/mock/mock_coolify.dart';
 export '../../support/app.dart';
+
+/// Answers the phone's question, and remembers what was asked.
+class Asked extends AppLock {
+  Asked(this.yes);
+  bool yes;
+  final reasons = <String>[];
+  @override
+  AppLockState build() => AppLockState.unlocked;
+  @override
+  Future<bool> confirm(String reason) async {
+    reasons.add(reason);
+    return yes;
+  }
+}
 
 /// Uuids in the mock are a name padded with zeros.
 String id(String name) => name.padRight(24, '0');
@@ -47,6 +63,25 @@ class T {
       brightness: brightness,
       token: token,
     );
+  }
+
+  ProviderContainer get app => _container!;
+
+  /// Opens [location] again in an app whose owner can say no. The real one doesn't ask again for two
+  /// minutes after unlocking, which would hide a missing question.
+  Future<Asked> openAsked(String location, {bool yes = false}) async {
+    await open(Routes.home);
+    final asked = Asked(yes);
+    final inner = ProviderContainer(
+      parent: _container,
+      retry: (_, _) => null,
+      overrides: [appLockProvider.overrideWith(() => asked)],
+    );
+    addTearDown(inner.dispose);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(UncontrolledProviderScope(container: inner, child: const DeckhandApp()));
+    await go(location);
+    return asked;
   }
 
   Future<void> go(String location) async {
@@ -91,6 +126,13 @@ class T {
     await tester.ensureVisible(field.first);
     await tester.enterText(field.first, text);
     await tester.pump();
+  }
+
+  /// Picks [option] in the field labelled [label].
+  Future<void> pick(String label, String option) async {
+    final field = find.byWidgetPredicate((w) => w is AppSelect && (w.label == label || w.label == '$label *'));
+    await tap(find.descendant(of: field, matching: find.byType(InkWell)));
+    await tapText(option);
   }
 
   /// Types the name that a delete dialog asks for, and agrees.
