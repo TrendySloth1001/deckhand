@@ -31,6 +31,28 @@ class ServiceOverviewTab extends StatelessWidget {
                 ? AppButton('Open ${troubled.single.name}', onPressed: () => context.push(troubled.single.key.route))
                 : null,
           ),
+        SummaryCard(
+          tone: service.status.tone,
+          pulse: service.status.changing,
+          title: service.status.label,
+          text: service.parts.isEmpty
+              ? 'No parts yet'
+              : '${service.parts.where((p) => p.status.running).length} of ${count(service.parts.length, 'part')} running',
+          shares: service.parts.length < 2
+              ? const []
+              : [
+                  for (final tone in [Tone.success, Tone.warning, Tone.neutral, Tone.error])
+                    (tone, service.parts.where((p) => p.status.tone == tone).length),
+                ],
+          links: [
+            for (final l in service.links)
+              SummaryLink(l.replaceFirst(RegExp('^https?://'), ''), () => openLink(context, l)),
+          ],
+          metrics: [
+            if (service.applications.isNotEmpty) Metric('Applications', service.applications.length),
+            if (service.databases.isNotEmpty) Metric('Databases', service.databases.length),
+          ],
+        ),
         if (service.parts.isEmpty)
           const AppSection(
             title: 'Parts',
@@ -48,39 +70,26 @@ class ServiceOverviewTab extends StatelessWidget {
               if (service.databases.isNotEmpty) _list('Databases', service.databases),
             ],
           ),
-        if (service.links.isNotEmpty)
-          AppSection(
-            title: 'Links',
-            padded: false,
-            child: AppRows(
-              children: [
-                for (final l in service.links)
-                  AppRow(
-                    title: l,
-                    leading: const RowIcon(LucideIcons.globe),
-                    trailing: Icon(LucideIcons.externalLink, size: 15, color: context.c.fgFaint),
-                    chevron: false,
-                    onTap: () => openLink(context, l),
-                  ),
-              ],
-            ),
-          ),
         if (place?.projectUuid != null && place?.environment != null || place?.serverUuid != null)
           AppSection(
-            title: 'Location',
+            title: 'Where it runs',
             padded: false,
             child: AppRows(
               children: [
-                if (place?.projectUuid case final project? when place?.environment != null)
-                  AppRow(
-                    title: '${place!.project ?? 'Project'} / ${place!.environment}',
-                    leading: const RowIcon(LucideIcons.folder),
+                if (place?.projectUuid case final project? when place?.environment != null) ...[
+                  FactRow(
+                    LucideIcons.folder,
+                    'Project',
+                    place!.project ?? 'Project',
                     onTap: () => context.push(Routes.environment(project, place!.environment!)),
                   ),
+                  FactRow(LucideIcons.layers, 'Environment', place!.environment!),
+                ],
                 if (place?.serverUuid case final server?)
-                  AppRow(
-                    title: service.server?['name']?.toString() ?? 'Server',
-                    leading: const RowIcon(LucideIcons.server),
+                  FactRow(
+                    LucideIcons.server,
+                    'Server',
+                    service.server?['name']?.toString() ?? 'Server',
                     onTap: () => context.push(Routes.server(server)),
                   ),
               ],

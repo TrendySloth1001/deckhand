@@ -137,7 +137,7 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
         located
             ? [TagsSection(resource), ResourceOperationsSection(resource), DangerSection(resource)]
             : [const SkeletonList()],
-      _ => [_shortcuts(app, resource), OverviewTab(app, place: place, onTab: _open)],
+      _ => [OverviewTab(app, place: place, shortcuts: _shortcuts(app, resource), onTab: _open)],
     };
 
     return AppPage(

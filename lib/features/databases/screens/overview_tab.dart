@@ -17,12 +17,46 @@ class OverviewTab extends ConsumerWidget {
   final Database db;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => SectionGrid([
-    if (db.engine.network) _Connection(db),
-    if (db.engine.network) PublicAccessSection(db),
-    _Details(db),
-    if (db.canRead('enable_ssl') && db.engine.network && db.engine != DbEngine.clickhouse) _Ssl(db),
-  ]);
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: Gap.m,
+    children: [
+      _Summary(db),
+      SectionGrid([
+        if (db.engine.network) _Connection(db),
+        if (db.engine.network) PublicAccessSection(db),
+        _Details(db),
+        if (db.canRead('enable_ssl') && db.engine.network && db.engine != DbEngine.clickhouse) _Ssl(db),
+      ]),
+    ],
+  );
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary(this.db);
+  final Database db;
+
+  @override
+  Widget build(BuildContext context) {
+    final started = db.json.date('started_at'), online = db.json.date('last_online_at');
+    // The part after the last colon, unless that colon belongs to the port of a registry.
+    final version = RegExp(r':([^:/@]+)$').firstMatch(db.json.str('image') ?? '')?[1];
+    return SummaryCard(
+      tone: db.status.tone,
+      pulse: db.status.changing,
+      title: db.status.label,
+      text: !db.stopped && started != null
+          ? 'Started ${timeAgo(started)}'
+          : db.stopped && online != null
+          ? 'Last online ${timeAgo(online)}'
+          : db.engine.label,
+      metrics: [
+        Metric('Type', db.engine.label),
+        if (version != null) Metric('Version', version),
+        if (db.engine.network) Metric('Access', db.isPublic ? 'Public' : 'Private'),
+      ],
+    );
+  }
 }
 
 class _Connection extends StatelessWidget {
@@ -69,33 +103,35 @@ class _Details extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final project = db.project, environment = db.environment, server = db.server;
-    final place = [?project?.str('name'), ?environment?.str('name')].join(' / ');
+    final image = db.json.str('image'), description = db.json.str('description');
+    final projectName = project?.str('name'), environmentName = environment?.str('name');
     return AppSection(
       title: 'Details',
       padded: false,
       child: AppRows(
         children: [
-          DetailRow('Type', db.engine.label),
-          DetailRow('Image', db.json.str('image'), copyable: true),
-          if (db.json.str('description') != null) DetailRow('Description', db.json.str('description')),
-          if (!db.stopped && db.hasStarted) DetailRow('Started', timeAgo(db.json.date('started_at'))),
-          if (db.stopped && db.json.str('last_online_at') != null)
-            DetailRow('Last online', timeAgo(db.json.date('last_online_at'))),
+          if (description != null) FactRow(LucideIcons.textAlignStart, 'Description', description),
+          if (image != null) FactRow(LucideIcons.container, 'Image', image, copyable: true),
+          if (projectName != null && project?.str('uuid') != null && environmentName != null) ...[
+            FactRow(
+              LucideIcons.folder,
+              'Project',
+              projectName,
+              onTap: () => context.push(Routes.environment(project!.str('uuid')!, environmentName)),
+            ),
+            FactRow(LucideIcons.layers, 'Environment', environmentName),
+          ],
           if (server?.str('uuid') != null)
-            AppRow(
-              title: server!.str('name') ?? 'Server',
-              subtitle: const Text('Server'),
+            FactRow(
+              LucideIcons.server,
+              'Server',
+              server!.str('name') ?? 'Server',
               onTap: () => context.push(Routes.server(server.str('uuid')!)),
             ),
-          if (place.isNotEmpty && project?.str('uuid') != null && environment?.str('name') != null)
-            AppRow(
-              title: place,
-              subtitle: const Text('Project and environment'),
-              onTap: () => context.push(Routes.environment(project!.str('uuid')!, environment!.str('name')!)),
-            ),
-          AppRow(
-            title: 'Vulnerabilities',
-            subtitle: const Text('Known problems in the image'),
+          FactRow(
+            LucideIcons.shieldAlert,
+            'Vulnerabilities',
+            'Check',
             onTap: () => context.push('${Routes.vulnerabilities}/database/${db.uuid}'),
           ),
         ],

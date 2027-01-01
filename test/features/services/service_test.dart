@@ -18,7 +18,7 @@ void main() {
     await open(tester, mock, Routes.service(wiki));
     expect(find.text('team-wiki'), findsWidgets);
     expect(find.text('postgresql'), findsOneWidget);
-    expect(find.text('https://wiki.example.com'), findsOneWidget);
+    expect(find.text('wiki.example.com'), findsOneWidget);
     for (final (label, type) in [
       ('Logs', RuntimeLogsView),
       ('Environment', EnvVarsSection),
@@ -48,7 +48,7 @@ void main() {
   appTest('says which part is down in a degraded service, and the logs tab chooses a part', (tester) async {
     final mock = await startMock(tester);
     await open(tester, mock, Routes.service(queue));
-    expect(find.text('Degraded'), findsOneWidget);
+    expect(find.widgetWithText(SummaryCard, 'Degraded'), findsOneWidget);
     expect(find.text('1 part needs attention'), findsOneWidget);
     expect(find.text('worker: stopped'), findsOneWidget);
     await press(tester, 'Open worker');

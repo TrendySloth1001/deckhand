@@ -16,10 +16,9 @@ void main() {
     expect(find.text('acme-example/storefront'), findsOneWidget);
     expect(find.text('Deploy'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
-    await tester.drag(find.text('Repository'), const Offset(0, -600));
-    await settle(tester, rounds: 2);
     expect(find.text('Latest deployment'), findsOneWidget);
-    expect(find.text('https://shop.example.com'), findsOneWidget);
+    expect(find.text('shop.example.com'), findsOneWidget);
+    expect(find.widgetWithText(SummaryCard, 'Running'), findsOneWidget);
   });
 
   for (final (size, scale) in const [(Size(390, 844), 1.0), (Size(320, 640), 2.0)]) {

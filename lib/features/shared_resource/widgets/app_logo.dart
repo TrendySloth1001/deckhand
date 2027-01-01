@@ -118,6 +118,12 @@ class LogoById extends ConsumerWidget {
   }
 }
 
+/// What the website at [domain] is made with, when it is the app's own and says so. A name in [techNames].
+String? techAt(WidgetRef ref, String? domain) {
+  final host = ownsSite(domain) ? siteHost(domain) : null;
+  return host == null ? null : ref.watch(siteLookProvider(host)).value?.tech;
+}
+
 /// What an app is made with, for the line under its name. Its type as long as that isn't known.
 class MadeWith extends ConsumerWidget {
   const MadeWith(this.resource, {super.key});
@@ -125,10 +131,7 @@ class MadeWith extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final host = resource.kind == ResourceKind.application && ownsSite(resource.domain)
-        ? siteHost(resource.domain)
-        : null;
-    final tech = host == null ? null : ref.watch(siteLookProvider(host)).value?.tech;
+    final tech = resource.kind == ResourceKind.application ? techAt(ref, resource.domain) : null;
     if (tech == null) return Text(resource.type, maxLines: 1, overflow: TextOverflow.ellipsis);
     return Row(
       mainAxisSize: MainAxisSize.min,
