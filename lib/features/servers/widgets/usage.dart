@@ -10,6 +10,16 @@ import '../../../ui/ui.dart';
 import '../data/servers_repository.dart';
 import '../screens/tabs/resources_tab.dart' show resourceLink;
 
+/// The resource a container belongs to. Coolify puts the uuid in the name of every container it starts.
+Json? ownerOf(String container, List<Json> resources) => resources
+    .where(
+      (r) => switch (r.str('uuid')) {
+        final String id when id.isNotEmpty => container.contains(id),
+        _ => false,
+      },
+    )
+    .firstOrNull;
+
 double? _share(int? used, int? total) => used == null || total == null || total == 0 ? null : used * 100 / total;
 
 /// One line of live usage, for a list.
@@ -47,14 +57,15 @@ class UsageSection extends ConsumerWidget {
         value: ready,
         onRetry: () => ref.invalidate(sshReadyProvider(uuid)),
         loading: const SkeletonList(rows: 2),
-        data: (on) => on ? _Live(uuid) : _SetUp(uuid),
+        data: (on) => on ? _Live(uuid) : SshOffer(uuid),
       ),
     );
   }
 }
 
-class _SetUp extends StatelessWidget {
-  const _SetUp(this.uuid);
+/// Says what SSH is needed for, and opens its setup.
+class SshOffer extends StatelessWidget {
+  const SshOffer(this.uuid, {super.key});
   final String uuid;
 
   @override
@@ -206,15 +217,7 @@ class BusiestSection extends ConsumerWidget {
         children: [
           for (final c in found.take(_most))
             () {
-              // Coolify puts the uuid in the name of every container it starts.
-              final owner = resources
-                  .where(
-                    (r) => switch (r.str('uuid')) {
-                      final String id when id.isNotEmpty => c.name.contains(id),
-                      _ => false,
-                    },
-                  )
-                  .firstOrNull;
+              final owner = ownerOf(c.name, resources);
               return AppRow(
                 title: owner?.str('name') ?? c.name,
                 subtitle: Text('CPU ${percent(c.cpuPercent)}'),

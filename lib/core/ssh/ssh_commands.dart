@@ -67,6 +67,50 @@ String serverUsageCommand({required bool twice}) => _inSh(
   ].join('; '),
 );
 
+/// What the server is made of. It only reads, and a part that a server doesn't have stays empty.
+final systemSpecsCommand = _inSh(
+  [
+    'export LC_ALL=C',
+    'exec 2>/dev/null',
+    'echo @virt',
+    'systemd-detect-virt',
+    'echo @maker',
+    'cat /sys/class/dmi/id/sys_vendor',
+    'echo @product',
+    'cat /sys/class/dmi/id/product_name',
+    'echo @processor',
+    "grep -m 1 -i '^model name' /proc/cpuinfo",
+    'echo @threads',
+    "grep -c '^processor' /proc/cpuinfo",
+    'echo @cores',
+    "lscpu -p=CORE,SOCKET | grep -v '^#' | sort -u | wc -l",
+    'echo @memory',
+    "grep -E '^(MemTotal|SwapTotal|SwapFree|Balloon):' /proc/meminfo",
+    'echo @blocks',
+    'cat /sys/devices/system/memory/block_size_bytes',
+    'cat /sys/devices/system/memory/memory*/state | grep -cx online',
+    'echo @disks',
+    'lsblk -bdnP -o NAME,SIZE,ROTA,TYPE',
+    'echo @drives',
+    'df -kP',
+    'echo @os',
+    "grep '^PRETTY_NAME=' /etc/os-release",
+    'echo @kernel',
+    'uname -r',
+    'echo @arch',
+    'uname -m',
+    'echo @name',
+    'uname -n',
+    'echo @zone',
+    r"readlink -f /etc/localtime | sed -n 's#.*zoneinfo/##p'",
+    'echo @docker',
+    _findDocker,
+    r"$d docker version --format '{{.Server.Version}}'",
+    'echo @limits',
+    r"$d docker ps -q | xargs -r $d docker inspect -f '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}'",
+  ].join('; '),
+);
+
 String _keyText(String publicKey) {
   if (!_publicKey.hasMatch(publicKey)) throw const FormatException("This phone's key isn't valid.");
   return publicKey.split(' ').last;

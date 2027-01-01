@@ -22,6 +22,7 @@ final edgeServer = 'serveredge'.padRight(24, '0');
 
 const tabs = [
   'overview',
+  'system',
   'resources',
   'proxy',
   'cleanup',

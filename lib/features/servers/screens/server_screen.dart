@@ -7,6 +7,7 @@ import '../../../ui/ui.dart';
 import '../data/items.dart';
 import '../data/server.dart';
 import '../data/servers_repository.dart';
+import '../data/system_specs.dart';
 import 'tabs/cleanup_tab.dart';
 import 'tabs/destinations_tab.dart';
 import 'tabs/domains_tab.dart';
@@ -19,10 +20,12 @@ import 'tabs/resources_tab.dart';
 import 'tabs/security_tab.dart';
 import 'tabs/sentinel_tab.dart';
 import 'tabs/settings_tab.dart';
+import 'tabs/system_tab.dart';
 import 'tabs/tunnel_tab.dart';
 
 const _tabs = [
   AppTab('overview', 'Overview'),
+  AppTab('system', 'System'),
   AppTab('resources', 'Resources'),
   AppTab('proxy', 'Proxy'),
   AppTab('cleanup', 'Docker cleanup'),
@@ -72,11 +75,13 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
       'manage' => serverPartProvider((uuid, ServerPart.transfer)).future,
       _ => null,
     };
+    if (_tab == 'system') ref.invalidate(systemSpecsProvider(uuid));
     if (_tab == 'cleanup') ref.invalidate(serverPartProvider((uuid, ServerPart.cleanup)));
     await Future.wait([ref.refresh(serverProvider(uuid).future), if (more != null) ref.refresh(more)]);
   }
 
   Widget _content(Server s) => switch (_tab) {
+    'system' => SystemTab(s),
     'resources' => ResourcesTab(s),
     'proxy' => ProxyTab(s),
     'cleanup' => CleanupTab(s),
@@ -98,13 +103,7 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
     return AppPage(
       title: server.value?.name ?? 'Server',
       subtitle: server.value == null ? null : Text(server.value!.ip),
-      actions: [
-        AppIconButton(
-          LucideIcons.terminal,
-          label: 'Terminal',
-          onPressed: () => context.push(Routes.terminal),
-        ),
-      ],
+      actions: [AppIconButton(LucideIcons.terminal, label: 'Terminal', onPressed: () => context.push(Routes.terminal))],
       tabs: AppTabs(tabs: _tabs, selected: _tab, onSelect: (t) => setState(() => _tab = t)),
       onRefresh: _refresh,
       children: [

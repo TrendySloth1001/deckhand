@@ -1,6 +1,7 @@
 import 'package:deckhand/app.dart';
 import 'package:deckhand/core/auth/app_lock.dart';
 import 'package:deckhand/core/router.dart';
+import 'package:deckhand/features/servers/data/location.dart';
 import 'package:deckhand/core/ssh/phone_key.dart';
 import 'package:deckhand/core/ssh/ssh.dart';
 import 'package:deckhand/core/ssh/ssh_connector.dart';
@@ -83,6 +84,9 @@ class Bench {
   Future<SshSetup?> setup(String server) => app.read(sshSetupProvider(server).future);
 }
 
+/// The hosts whose location was looked up.
+final placesAsked = <String>[];
+
 /// The whole app with a pretend Coolify and a pretend SSH server.
 void terminalTest(
   String name,
@@ -99,6 +103,7 @@ void terminalTest(
     ..answers['docker stats'] = const SshResult(0, containerUsageOutput, '')
     ..answers['/proc/stat'] = SshResult(0, usageOutput(twice: true), '');
   final gate = Gate();
+  placesAsked.clear();
   final app = ProviderContainer(
     retry: (_, _) => null,
     overrides: [
@@ -107,6 +112,10 @@ void terminalTest(
       deviceAuthProvider.overrideWithValue(gate),
       appLockProvider.overrideWith(AlwaysAsks.new),
       sshConnectorProvider.overrideWithValue(ssh),
+      askPlaceProvider.overrideWithValue((host) async {
+        placesAsked.add(host);
+        return const Place(city: 'Town', country: 'Land', company: 'Example Net');
+      }),
     ],
   );
   final b = Bench(tester, app, ssh, gate);

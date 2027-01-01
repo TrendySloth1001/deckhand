@@ -23,13 +23,13 @@ class UsageBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c;
     final name = Text(label, style: context.t.caption);
-    final figure = Text(text, overflow: context.largeText ? null : TextOverflow.ellipsis, style: context.t.dim.copyWith(color: c.fg, fontFeatures: const [FontFeature.tabularFigures()]));
+    final figure = Text(text, textAlign: context.largeText ? null : TextAlign.end, overflow: context.largeText ? null : TextOverflow.ellipsis, style: context.t.dim.copyWith(color: c.fg, fontFeatures: const [FontFeature.tabularFigures()]));
     return Semantics(
       container: true,
       label: '$label, $text',
       excludeSemantics: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (context.largeText) ...[name, figure] else Row(children: [Expanded(child: name), Flexible(child: figure)]),
+        if (context.largeText) ...[name, figure] else Row(children: [Expanded(child: name), const SizedBox(width: 8), Expanded(child: figure)]),
         const SizedBox(height: 5),
         ClipRRect(
           borderRadius: BorderRadius.circular(3),
