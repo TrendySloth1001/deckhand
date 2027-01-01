@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../ui/ui.dart';
@@ -6,15 +7,15 @@ import '../../shared_resource/shared_resource.dart';
 import '../data/deployments.dart';
 
 /// The deployment's log with search, hidden lines, copy and share.
-class DeploymentLog extends StatefulWidget {
+class DeploymentLog extends ConsumerStatefulWidget {
   const DeploymentLog(this.detail, {super.key});
   final DeploymentDetail detail;
 
   @override
-  State<DeploymentLog> createState() => _DeploymentLogState();
+  ConsumerState<DeploymentLog> createState() => _DeploymentLogState();
 }
 
-class _DeploymentLogState extends State<DeploymentLog> {
+class _DeploymentLogState extends ConsumerState<DeploymentLog> {
   final _shareKey = GlobalKey();
   String _query = '';
   bool _hidden = false;
@@ -60,6 +61,18 @@ class _DeploymentLogState extends State<DeploymentLog> {
     await runAction(context, () => shareLog(_text, name: name, from: _shareKey.currentContext));
   }
 
+  void _menu() => showActions(
+    context,
+    title: 'Logs',
+    actions: [
+      ...textSizeActions(ref.read(logTextSizeProvider.notifier)),
+      if (_lines.isNotEmpty) ...[
+        SheetAction('Copy log', LucideIcons.copy, () => copyText(context, _text, what: 'Log copied')),
+        SheetAction('Share log', LucideIcons.share2, _share),
+      ],
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     if (widget.detail.logs == null) {
@@ -72,7 +85,6 @@ class _DeploymentLogState extends State<DeploymentLog> {
         ),
       );
     }
-    final any = _lines.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -92,12 +104,8 @@ class _DeploymentLogState extends State<DeploymentLog> {
                   _lines = _build();
                 }),
               ),
-              AppIconButton(
-                LucideIcons.copy,
-                label: 'Copy log',
-                onPressed: any ? () => copyText(context, _text, what: 'Log copied') : null,
-              ),
-              AppIconButton(LucideIcons.share2, key: _shareKey, label: 'Share log', onPressed: any ? _share : null),
+              const FullViewButton(),
+              AppIconButton(LucideIcons.ellipsisVertical, key: _shareKey, label: 'Log options', onPressed: _menu),
             ],
           ),
         ),
@@ -105,6 +113,8 @@ class _DeploymentLogState extends State<DeploymentLog> {
           child: LogView(
             lines: _lines,
             query: _query,
+            textSize: ref.watch(logTextSizeProvider),
+            onTextSize: ref.read(logTextSizeProvider.notifier).set,
             emptyText: widget.detail.deployment.status == 'queued' ? 'Waiting to start.' : 'No log lines yet.',
           ),
         ),

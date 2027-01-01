@@ -13,7 +13,10 @@ import 'screens/source_screen.dart';
 import 'screens/sources_screen.dart';
 
 final projectRoutes = <RouteBase>[
-  GoRoute(path: Routes.apps, builder: (_, _) => const AppsScreen()),
+  GoRoute(
+    path: Routes.apps,
+    builder: (_, s) => AppsScreen(key: s.pageKey, show: s.uri.queryParameters['show']),
+  ),
   GoRoute(path: Routes.import, builder: (_, _) => const ImportScreen()),
   GoRoute(path: '/projects', builder: (_, _) => const ProjectsScreen()),
   GoRoute(path: '/projects/:uuid', builder: (_, s) => ProjectScreen(s.pathParameters['uuid']!)),

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../ui/ui.dart';
+import '../data/log_look.dart';
 import '../data/runtime_logs.dart';
 import '../data/share_log.dart';
 import '../resource_ref.dart';
@@ -26,6 +27,7 @@ class _RuntimeLogsViewState extends ConsumerState<RuntimeLogsView> {
   String? _compose;
   int _count = 200;
   bool _paused = false, _wrap = true, _times = true;
+  LogLevel? _least;
   LogSource? _source;
   List<String> _raw = const [];
   List<LogLine> _lines = const [];
@@ -54,7 +56,8 @@ class _RuntimeLogsViewState extends ConsumerState<RuntimeLogsView> {
     final q = _query.toLowerCase();
     return [
       for (final l in _lines)
-        if (l.text.toLowerCase().contains(q)) [if (_times) ?l.time, l.text].join('  '),
+        if (l.text.toLowerCase().contains(q) && (_least == null || (l.level?.index ?? -1) >= _least!.index))
+          [if (_times) ?l.time, l.text].join('  '),
     ].join('\n');
   }
 
@@ -85,11 +88,26 @@ class _RuntimeLogsViewState extends ConsumerState<RuntimeLogsView> {
     if (o != null && mounted) setState(() => _count = o.value);
   }
 
+  Future<void> _pickLevel() async {
+    final o = await pickOption<LogLevel?>(
+      context,
+      title: 'Show',
+      selected: _least,
+      options: const [
+        Option(null, 'Everything'),
+        Option(LogLevel.warning, 'Warnings and errors'),
+        Option(LogLevel.error, 'Only errors'),
+      ],
+    );
+    if (o != null && mounted) setState(() => _least = o.value);
+  }
+
   void _menu() => showActions(
     context,
     title: 'Logs',
     actions: [
       SheetAction('Lines: $_count', LucideIcons.list, _pickCount),
+      ...textSizeActions(ref.read(logTextSizeProvider.notifier)),
       SheetAction(
         _wrap ? "Don't wrap lines" : 'Wrap lines',
         LucideIcons.wrapText,
@@ -136,10 +154,17 @@ class _RuntimeLogsViewState extends ConsumerState<RuntimeLogsView> {
                 child: SearchField(hint: 'Search logs', onChanged: (v) => setState(() => _query = v.trim())),
               ),
               AppIconButton(
+                LucideIcons.listFilter,
+                label: 'Filter by level',
+                color: _least == null ? null : context.c.accentText,
+                onPressed: _pickLevel,
+              ),
+              AppIconButton(
                 _paused ? LucideIcons.play : LucideIcons.pause,
                 label: _paused ? 'Continue' : 'Pause',
                 onPressed: () => setState(() => _paused = !_paused),
               ),
+              const FullViewButton(),
               AppIconButton(LucideIcons.ellipsisVertical, key: _menuKey, label: 'Log options', onPressed: _menu),
             ],
           ),
@@ -162,7 +187,15 @@ class _RuntimeLogsViewState extends ConsumerState<RuntimeLogsView> {
 
   Widget _content(AsyncValue<List<String>>? value, VoidCallback retry) {
     final error = value != null && value.hasError ? unwrapError(value.error!) : null;
-    final log = LogView(lines: _lines, query: _query, wrap: _wrap, showTime: _times);
+    final log = LogView(
+      lines: _lines,
+      query: _query,
+      wrap: _wrap,
+      showTime: _times,
+      least: _least,
+      textSize: ref.watch(logTextSizeProvider),
+      onTextSize: ref.read(logTextSizeProvider.notifier).set,
+    );
     if (error == null && value != null && !value.hasValue && _lines.isEmpty) {
       return const SingleChildScrollView(padding: EdgeInsets.all(Gap.m), child: SkeletonList());
     }

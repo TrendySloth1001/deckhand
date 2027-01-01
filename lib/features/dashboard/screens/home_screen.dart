@@ -15,8 +15,8 @@ import '../data/vulnerabilities.dart';
 import '../widgets/deployment_row.dart';
 import '../widgets/server_rows.dart';
 
-/// The website's dashboard shows this many of each, too.
-const _limit = 8;
+/// Home is an overview, so each list shows only this many.
+const _limit = 5;
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -28,6 +28,7 @@ class HomeScreen extends ConsumerWidget {
     ref.invalidate(deploymentHistoryProvider);
     ref.invalidate(homeServersProvider);
     ref.invalidate(resourcesJsonProvider);
+    ref.invalidate(resourcesOnceProvider);
     try {
       await Future.wait([ref.read(homeServersProvider.future), ref.read(allResourcesProvider.future)]);
     } catch (_) {
@@ -48,9 +49,8 @@ class HomeScreen extends ConsumerWidget {
       ],
       onRefresh: () => _refresh(ref),
       children: [
-        _Attention(onRetry: () => _refresh(ref)),
-        const _Favourites(),
-        const _SecurityNote(),
+        _Overview(onRetry: () => _refresh(ref)),
+        const _Apps(),
         if (running.isNotEmpty)
           AppSection(
             title: 'Deploying now',
@@ -91,8 +91,8 @@ class _ConnectionTitle extends StatelessWidget {
   );
 }
 
-class _Attention extends ConsumerWidget {
-  const _Attention({required this.onRetry});
+class _Overview extends ConsumerWidget {
+  const _Overview({required this.onRetry});
   final VoidCallback onRetry;
 
   @override
@@ -109,44 +109,50 @@ class _Attention extends ConsumerWidget {
     }
     final (s, r) = both;
     final items = findAttention(servers: s, resources: r, recent: history.value?.everything.toList() ?? const []);
+    if (s.isEmpty && r.isEmpty) return const SizedBox.shrink();
     final Widget body;
     if (items.isEmpty && history.isLoading && !history.hasValue) {
-      // "All good" would be a guess until the deployments are known.
-      body = const SkeletonList(rows: 1);
-    } else if (s.isEmpty) {
-      return const SizedBox.shrink();
+      // "Nothing needs your attention" would be a guess until the deployments are known.
+      body = const SkeletonList(rows: 2);
     } else {
-      final apps = r.where((x) => x.kind != ResourceKind.database), up = apps.where((x) => x.status.running).length;
+      int up(Iterable<ResourceSummary> of) => of.where((x) => x.status.running).length;
+      final apps = r.where((x) => x.kind != ResourceKind.database).toList();
+      final databases = r.where((x) => x.kind == ResourceKind.database).toList();
+      final well = r.where((x) => x.status.running && x.status.tone == Tone.success).length;
+      final shaky = r.where((x) => x.status.tone == Tone.warning).length;
+      final broken = r.where((x) => x.crashed && !x.status.running && x.status.tone != Tone.warning).length;
       final worst = items.any((i) => i.tone == Tone.error) ? Tone.error : Tone.warning;
-      body = AppSection(
-        padded: false,
-        child: AppRows(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: StatusLine(
-                tone: items.isEmpty ? Tone.success : worst,
-                title: apps.isEmpty
-                    ? 'No apps yet'
-                    : up == apps.length
-                    ? (up == 1 ? 'Your app is running' : 'All $up apps are running')
-                    : '$up of ${apps.length} apps are running',
-                text: items.isNotEmpty
-                    ? '${count(items.length, 'thing')} ${items.length == 1 ? 'needs' : 'need'} attention.'
-                    : history.hasError && !history.hasValue
-                    ? 'Recent deployments could not be checked.'
-                    : 'Nothing needs your attention.',
-              ),
-            ),
-            for (final i in items)
-              AppRow(
-                title: i.title,
-                leading: StatusDot(i.tone),
-                subtitle: Text(i.text),
-                onTap: () => context.push(i.route),
-              ),
-          ],
-        ),
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          SummaryCard(
+            tone: items.isEmpty ? Tone.success : worst,
+            title: apps.isEmpty
+                ? 'No apps yet'
+                : up(apps) == apps.length
+                ? (apps.length == 1 ? 'Your app is running' : 'All ${apps.length} apps are running')
+                : '${up(apps)} of ${apps.length} apps are running',
+            text: items.isNotEmpty
+                ? '${count(items.length, 'thing')} ${items.length == 1 ? 'needs' : 'need'} attention'
+                : history.hasError && !history.hasValue
+                ? 'Recent deployments could not be checked'
+                : 'Nothing needs your attention',
+            shares: [
+              (Tone.success, well),
+              (Tone.warning, shaky),
+              (Tone.error, broken),
+              (Tone.neutral, r.length - well - shaky - broken),
+            ],
+            metrics: [
+              Metric('Apps', up(apps), of: apps.length, onTap: () => context.go(Routes.apps)),
+              Metric('Databases', up(databases), of: databases.length, onTap: () => context.go(Routes.databases)),
+              Metric('Servers', s.where((x) => x.ok).length, of: s.length, onTap: () => context.go(Routes.servers)),
+            ],
+          ),
+          if (items.isNotEmpty) _Attention(items),
+          const _SecurityNote(),
+        ],
       );
     }
     final stale = servers.error ?? resources.error;
@@ -166,54 +172,89 @@ class _Attention extends ConsumerWidget {
   }
 }
 
-/// How everything is, in one line.
-class StatusLine extends StatelessWidget {
-  const StatusLine({super.key, required this.tone, required this.title, required this.text});
-  final Tone tone;
-  final String title, text;
+class _Attention extends StatefulWidget {
+  const _Attention(this.items);
+  final List<AttentionItem> items;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    child: Row(
-      children: [
-        StatusDot(tone, size: 10),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: context.t.page.copyWith(fontSize: 17)),
-              Text(text, style: context.t.dim),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+  State<_Attention> createState() => _AttentionState();
 }
 
-class _Favourites extends ConsumerWidget {
-  const _Favourites();
+class _AttentionState extends State<_Attention> {
+  static const _few = 4;
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items, more = items.length - _few;
+    return AppSection(
+      title: 'Needs attention',
+      padded: false,
+      actions: [
+        // One more row takes no more room than a button for it.
+        if (more > 1)
+          AppButton(
+            _all ? 'Show less' : 'Show $more more',
+            onPressed: () {
+              setState(() => _all = !_all);
+              return null;
+            },
+          ),
+      ],
+      child: AppRows(
+        children: [
+          for (final i in _all || more <= 1 ? items : items.take(_few))
+            AppRow(
+              title: i.title,
+              leading: i.resource == null ? const RowIcon(LucideIcons.server) : LogoById(i.resource, i.title),
+              subtitle: Row(
+                children: [
+                  StatusDot(i.tone),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(i.text)),
+                ],
+              ),
+              onTap: () => context.push(i.route),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The favourites, or the first apps for someone who has none.
+class _Apps extends ConsumerWidget {
+  const _Apps();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final chosen = ref.watch(favouritesProvider);
     final all = ref.watch(resourceItemsProvider).value;
-    if (chosen.isEmpty || all == null) return const SizedBox.shrink();
+    if (all == null || all.isEmpty) return const SizedBox.shrink();
     final byId = {for (final r in all) r.uuid: r};
     // One that was deleted in Coolify is just left out.
-    final shown = [for (final f in chosen) ?byId[f]];
+    final favourites = [for (final f in chosen) ?byId[f]];
+    final apps = [
+      for (final r in all)
+        if (r.kind != ResourceKind.database) r,
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final shown = favourites.isEmpty ? apps.take(8).toList() : favourites;
     if (shown.isEmpty) return const SizedBox.shrink();
     return AppSection(
-      title: 'Favourites',
-      subtitle: 'Hold one to deploy, restart or open its logs.',
+      title: favourites.isEmpty ? 'Apps' : 'Favourites',
+      actions: [
+        AppButton(
+          'See all',
+          onPressed: () {
+            context.go(Routes.apps);
+            return null;
+          },
+        ),
+      ],
       padded: false,
-      child: AppRows(
-        children: [
-          for (final r in shown)
-            ResourceTile(r, key: ValueKey(r.uuid), onChanged: () => ref.invalidate(resourcesJsonProvider)),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: AppIcons(shown, onChanged: () => ref.invalidate(resourcesJsonProvider)),
       ),
     );
   }
@@ -274,9 +315,15 @@ class _Projects extends ConsumerWidget {
       );
     }
     final all = value.value ?? const <ProjectSummary>[];
-    final resources = ref.watch(securityOverviewProvider).value;
+    // Only the overview of security updates says which project a resource is in.
+    final known = ref.watch(securityOverviewProvider).value;
+    final byId = {for (final r in ref.watch(resourceItemsProvider).value ?? const <ResourceItem>[]) r.uuid: r};
+    List<ResourceItem> of(ProjectSummary p) => [
+      for (final r in known ?? const [])
+        if (r.projectUuid == p.uuid) ?byId[r.uuid],
+    ];
     String? contents(ProjectSummary p) =>
-        resources == null ? p.description : count(resources.where((r) => r.projectUuid == p.uuid).length, 'resource');
+        known == null ? p.description : count(known.where((r) => r.projectUuid == p.uuid).length, 'resource');
     return _ListSection(
       title: 'Projects',
       loading: !value.hasValue,
@@ -291,7 +338,7 @@ class _Projects extends ConsumerWidget {
         for (final p in all.take(_limit))
           AppRow(
             title: p.name,
-            leading: const RowIcon(LucideIcons.layers),
+            leading: AppLogo(p.name, sites: [for (final r in of(p)) r.domain]),
             subtitle: contents(p) == null ? null : Text(contents(p)!, maxLines: 1, overflow: TextOverflow.ellipsis),
             onTap: () => context.push(Routes.project(p.uuid)),
           ),
@@ -350,7 +397,8 @@ class _Recent extends ConsumerWidget {
           title: 'No deployments yet',
           text: 'They show here once you deploy an application.',
         ),
-        data: (h) => AppRows(children: [for (final d in h.finished().take(6)) DeploymentRow(d, key: ValueKey(d.uuid))]),
+        data: (h) =>
+            AppRows(children: [for (final d in h.finished().take(_limit)) DeploymentRow(d, key: ValueKey(d.uuid))]),
       ),
     );
   }

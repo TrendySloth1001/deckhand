@@ -8,6 +8,7 @@ import '../../../ui/ui.dart';
 import '../data/favourites.dart';
 import '../data/resource_item.dart';
 import '../resource_ref.dart';
+import 'app_logo.dart';
 
 extension ResourceKindLook on ResourceKind {
   IconData get icon => switch (this) {
@@ -37,12 +38,12 @@ class ResourceTile extends ConsumerWidget {
     final about = r.domain ?? r.description;
     return AppRow(
       title: r.name,
-      leading: RowIcon(r.kind.icon),
+      leading: ResourceLogo(r),
       chevron: false,
       onTap: () => context.push(r.kind.route(r.uuid)),
       onLongPress: () {
         HapticFeedback.mediumImpact();
-        _menu(context, ref);
+        showResourceMenu(context, ref, r, onChanged: onChanged);
       },
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,91 +62,94 @@ class ResourceTile extends ConsumerWidget {
       trailing: AppIconButton(
         LucideIcons.ellipsisVertical,
         label: 'Actions for ${r.name}',
-        onPressed: () => _menu(context, ref),
+        onPressed: () => showResourceMenu(context, ref, r, onChanged: onChanged),
       ),
     );
   }
+}
 
-  void _menu(BuildContext context, WidgetRef ref) {
-    final r = resource;
-    final isApp = r.kind == ResourceKind.application;
-    final up = r.status.running || r.status.changing;
-    void run(ResourceAction action, String done, {String? ask, String? button}) =>
-        _run(context, ref, action, done, ask: ask, button: button);
-    showActions(
-      context,
-      title: r.name,
-      actions: [
-        SheetAction('Open', LucideIcons.arrowRight, () => context.push(r.kind.route(r.uuid))),
-        if (isApp)
-          SheetAction(
-            up ? 'Redeploy' : 'Deploy',
-            LucideIcons.rocket,
-            () => run(ResourceAction.start, 'Deployment queued'),
-            help: 'Builds the newest version and starts it.',
-          )
-        else if (!up)
-          SheetAction('Start', LucideIcons.play, () => run(ResourceAction.start, 'Starting')),
-        if (up) ...[
-          SheetAction(
-            'Restart',
-            LucideIcons.rotateCw,
-            () => run(
-              ResourceAction.restart,
-              'Restarting',
-              ask: '${r.name} will be unavailable for a moment.',
-              button: 'Restart',
-            ),
+/// What can be done with [r] from a list: deploy, restart, stop, its logs, and pinning it to Home.
+/// [onChanged] is called once Coolify has accepted an action.
+void showResourceMenu(BuildContext context, WidgetRef ref, ResourceItem r, {required VoidCallback onChanged}) {
+  final isApp = r.kind == ResourceKind.application;
+  final up = r.status.running || r.status.changing;
+  void run(ResourceAction action, String done, {String? ask, String? button}) =>
+      _run(context, ref, r, onChanged, action, done, ask: ask, button: button);
+  showActions(
+    context,
+    title: r.name,
+    actions: [
+      SheetAction('Open', LucideIcons.arrowRight, () => context.push(r.kind.route(r.uuid))),
+      if (isApp)
+        SheetAction(
+          up ? 'Redeploy' : 'Deploy',
+          LucideIcons.rocket,
+          () => run(ResourceAction.start, 'Deployment queued'),
+          help: 'Builds the newest version and starts it.',
+        )
+      else if (!up)
+        SheetAction('Start', LucideIcons.play, () => run(ResourceAction.start, 'Starting')),
+      if (up) ...[
+        SheetAction(
+          'Restart',
+          LucideIcons.rotateCw,
+          () => run(
+            ResourceAction.restart,
+            'Restarting',
+            ask: '${r.name} will be unavailable for a moment.',
+            button: 'Restart',
           ),
-          SheetAction(
-            'Stop',
-            LucideIcons.square,
-            () => run(
-              ResourceAction.stop,
-              'Stopping',
-              ask: '${r.name} will be unavailable until you start it again.',
-              button: 'Stop',
-            ),
-            danger: true,
+        ),
+        SheetAction(
+          'Stop',
+          LucideIcons.square,
+          () => run(
+            ResourceAction.stop,
+            'Stopping',
+            ask: '${r.name} will be unavailable until you start it again.',
+            button: 'Stop',
           ),
-        ],
-        SheetAction('Logs', LucideIcons.scrollText, () => context.push('${r.kind.route(r.uuid)}?tab=logs')),
-        if (ref.read(favouritesProvider).contains(r.uuid))
-          SheetAction('Take off Home', LucideIcons.starOff, () => ref.read(favouritesProvider.notifier).toggle(r.uuid))
-        else
-          SheetAction(
-            'Add to Home',
-            LucideIcons.star,
-            () => ref.read(favouritesProvider.notifier).toggle(r.uuid),
-            help: 'Shows it under Favourites.',
-          ),
+          danger: true,
+        ),
       ],
-    );
-  }
+      SheetAction('Logs', LucideIcons.scrollText, () => context.push('${r.kind.route(r.uuid)}?tab=logs')),
+      if (ref.read(favouritesProvider).contains(r.uuid))
+        SheetAction('Take off Home', LucideIcons.starOff, () => ref.read(favouritesProvider.notifier).toggle(r.uuid))
+      else
+        SheetAction(
+          'Add to Home',
+          LucideIcons.star,
+          () => ref.read(favouritesProvider.notifier).toggle(r.uuid),
+          help: 'Shows it under Favourites.',
+        ),
+    ],
+  );
+}
 
-  Future<void> _run(
-    BuildContext context,
-    WidgetRef ref,
-    ResourceAction action,
-    String done, {
-    String? ask,
-    String? button,
-  }) async {
-    final act = ref.read(resourceActionProvider);
-    if (ask != null) {
-      final sure = await confirmAction(
-        context,
-        title: '$button ${resource.name}?',
-        text: ask,
-        button: button!,
-        danger: action == ResourceAction.stop,
-      );
-      if (sure == null || !context.mounted) return;
-    }
-    String? skipped;
-    final ok = await runAction(context, () async => skipped = await act(resource, action));
-    if (!ok || !context.mounted) return;
-    toast(context, skipped ?? done, tone: skipped == null ? Tone.success : Tone.neutral);
-    onChanged();
+Future<void> _run(
+  BuildContext context,
+  WidgetRef ref,
+  ResourceItem resource,
+  VoidCallback onChanged,
+  ResourceAction action,
+  String done, {
+  String? ask,
+  String? button,
+}) async {
+  final act = ref.read(resourceActionProvider);
+  if (ask != null) {
+    final sure = await confirmAction(
+      context,
+      title: '$button ${resource.name}?',
+      text: ask,
+      button: button!,
+      danger: action == ResourceAction.stop,
+    );
+    if (sure == null || !context.mounted) return;
   }
+  String? skipped;
+  final ok = await runAction(context, () async => skipped = await act(resource, action));
+  if (!ok || !context.mounted) return;
+  toast(context, skipped ?? done, tone: skipped == null ? Tone.success : Tone.neutral);
+  onChanged();
 }

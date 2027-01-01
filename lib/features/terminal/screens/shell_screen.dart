@@ -123,6 +123,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           AppIconButton(LucideIcons.copy, label: 'Copy', onPressed: () => copyFrom(context, session)),
         if (session.phase == ShellPhase.open)
           AppIconButton(LucideIcons.clipboardPaste, label: 'Paste', onPressed: () => pasteInto(context, session)),
+        const FullViewButton(),
         AppIconButton(LucideIcons.ellipsis, label: 'More', onPressed: () => _more(session, server)),
       ],
       body: ShellView(session, key: ValueKey(session.id), onSettings: _settings),
@@ -168,11 +169,21 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   }
 
   Future<void> _textSize() async {
-    final o = await pickOption<int>(
+    final width = MediaQuery.sizeOf(context).width;
+    final o = await pickOption<double>(
       context,
       title: 'Text size',
       selected: ref.read(terminalTextSizeProvider),
-      options: [for (final s in TerminalTextSize.sizes) Option(s, '$s')],
+      options: [
+        // Many programs are made for 80 letters on a line.
+        for (final n in const [80, 120])
+          Option(
+            TerminalTextSize.fitting(n, width),
+            'Fit $n letters on a line',
+            help: 'Best with the phone on its side.',
+          ),
+        for (final s in TerminalTextSize.sizes) Option(s.toDouble(), '$s'),
+      ],
     );
     if (o != null) ref.read(terminalTextSizeProvider.notifier).set(o.value);
   }

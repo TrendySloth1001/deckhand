@@ -72,7 +72,7 @@ void main() {
     for (final (size, scale) in [(const Size(390, 844), 1.0), (const Size(320, 568), 2.0)]) {
       final app = await openApp(tester, mock, Routes.home, size: size, textScale: scale);
       for (final tab in ['Apps', 'Servers', 'Activity', 'More', 'Home']) {
-        await tester.tap(find.descendant(of: find.byType(FloatingBar), matching: find.text(tab)));
+        await tester.tap(find.descendant(of: find.byType(FloatingBar), matching: find.byTooltip(tab)));
         await settle(tester);
         final top = tester.getTopLeft(find.byType(FloatingBar)).dy;
         final list = tester.state<ScrollableState>(find.byType(Scrollable).first).position;

@@ -48,7 +48,7 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
     }
   }
 
-  /// The first four have a button of their own, and the rest are in a menu.
+  /// The first three have a button of their own, and the rest are in a menu.
   static List<(String, String, IconData)> _sections(AppInfo app) => [
     ('logs', 'Logs', LucideIcons.scrollText),
     ('deployments', 'Deploys', LucideIcons.rocket),
@@ -64,17 +64,20 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
     ('manage', 'Tags, move and delete', LucideIcons.wrench),
   ];
 
-  Widget _shortcuts(AppInfo app) {
+  Widget _shortcuts(AppInfo app, ResourceRef resource) {
     final all = _sections(app);
     return ShortcutBar([
-      for (final (id, label, icon) in all.take(4)) Shortcut(label, icon, () => _open(id)),
+      for (final (i, (id, label, icon)) in all.take(3).indexed) ...[
+        Shortcut(label, icon, () => _open(id)),
+        if (i == 0) Shortcut('Console', LucideIcons.squareTerminal, () => openConsole(context, resource)),
+      ],
       Shortcut(
         'More',
         LucideIcons.ellipsis,
         () => showActions(
           context,
           title: app.name,
-          actions: [for (final (id, label, icon) in all.skip(4)) SheetAction(label, icon, () => _open(id))],
+          actions: [for (final (id, label, icon) in all.skip(3)) SheetAction(label, icon, () => _open(id))],
         ),
       ),
     ]);
@@ -134,11 +137,12 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
         located
             ? [TagsSection(resource), ResourceOperationsSection(resource), DangerSection(resource)]
             : [const SkeletonList()],
-      _ => [_shortcuts(app), OverviewTab(app, place: place, onTab: _open)],
+      _ => [_shortcuts(app, resource), OverviewTab(app, place: place, onTab: _open)],
     };
 
     return AppPage(
       title: section == null ? app.name : _titles[tab] ?? section.$2,
+      leading: section == null ? AppLogo(app.name, sites: app.allDomains, size: 36) : null,
       subtitle: section == null ? _Subtitle(app, place) : Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       actions: [
         if (section == null) ...[

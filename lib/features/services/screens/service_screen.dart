@@ -60,7 +60,8 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
     return AppPage(
       title: service?.name ?? 'Service',
       subtitle: service == null ? null : ServiceStatusLine(service.status, place),
-      actions: [if (actions != null) MoreButton(actions.menu)],
+      leading: service == null ? null : LogoById(service.uuid, service.name, size: 36),
+      actions: [if (resource != null) ConsoleButton(resource), if (actions != null) MoreButton(actions.menu)],
       tabs: AppTabs(tabs: _tabs, selected: _tab, onSelect: (t) => setState(() => _tab = t)),
       bottomBar: actions?.bar(),
       onRefresh: () {

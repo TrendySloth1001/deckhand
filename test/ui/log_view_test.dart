@@ -15,14 +15,14 @@ Finder line(int i) => find.textContaining(RegExp('^line $i ')).hitTestable(at: c
 
 void main() {
   testWidgets('opens 20,000 lines of mixed length at the newest one, quickly', (tester) async {
-    await show(tester, const LogView(lines: [LogLine('warm up')]));
+    await show(tester, LogView(lines: [LogLine('warm up')]));
     final lines = mixed(0, 20000);
     final clock = Stopwatch()..start();
     await show(tester, LogView(key: UniqueKey(), lines: lines));
     await tester.pump();
     final opened = clock.elapsedMilliseconds;
     expect(line(19999), findsOneWidget);
-    expect(tester.getBottomLeft(find.byType(LogView)).dy - tester.getBottomLeft(line(19999)).dy, closeTo(8, 1));
+    expect(tester.getBottomLeft(find.byType(LogView)).dy - tester.getBottomLeft(line(19999)).dy, closeTo(10, 1));
     expect(find.text('Latest'), findsNothing);
 
     // Back to the newest from far up is just as quick.
@@ -77,14 +77,14 @@ void main() {
     await show(tester, LogView(lines: [for (var i = 0; i < 300; i++) LogLine('line $i end')]));
     await tester.drag(find.byType(ListView), const Offset(0, 800));
     await tester.pump();
-    await show(tester, LogView(lines: [for (var i = 0; i < 300; i++) ...[LogLine('line $i end'), const LogLine('debug')]]));
+    await show(tester, LogView(lines: [for (var i = 0; i < 300; i++) ...[LogLine('line $i end'), LogLine('debug')]]));
     await tester.pump();
     expect(find.text('debug', findRichText: true), findsWidgets);
   });
 
   testWidgets('a short log starts at the top', (tester) async {
     await show(tester, LogView(lines: mixed(0, 2)));
-    expect(tester.getTopLeft(line(0)).dy, 8);
+    expect(tester.getTopLeft(line(0)).dy, 11);
   });
 
   testWidgets('a search shows its newest match', (tester) async {

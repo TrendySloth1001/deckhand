@@ -97,6 +97,32 @@ class _ShellViewState extends ConsumerState<ShellView> {
     return KeyEventResult.ignored;
   }
 
+  /// In the full view there is no bar at the top with the button to leave it.
+  Widget _withExit(Widget terminal) => Stack(
+    fit: StackFit.expand,
+    children: [
+      terminal,
+      ValueListenableBuilder(
+        valueListenable: fullView,
+        builder: (context, full, _) => full
+            ? Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: context.c.raised.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(Gap.radiusCard),
+                    ),
+                    child: const FullViewButton(),
+                  ),
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final size = ref.watch(terminalTextSizeProvider);
@@ -118,22 +144,28 @@ class _ShellViewState extends ConsumerState<ShellView> {
                   terminal: _session.terminal,
                   focusNode: _focus,
                   enabled: _session.phase == ShellPhase.open,
-                  child: TerminalView(
-                    _session.terminal,
-                    controller: _session.controller,
-                    focusNode: _focus,
-                    autofocus: true,
-                    theme: terminalTheme(context.c),
-                    textStyle: TerminalStyle(fontFamily: AppText.mono, fontSize: size.toDouble()),
-                    // It has its own text size, which decides how many columns fit.
-                    textScaler: TextScaler.noScaling,
-                    padding: const EdgeInsets.all(6),
-                    // xterm's own handling of the phone's keyboard repeats letters that are typed quickly.
-                    hardwareKeyboardOnly: true,
-                    onTapUp: (_, _) => _keyboard.currentState?.show(),
-                    readOnly: _session.phase != ShellPhase.open,
-                    shortcuts: const {},
-                    onKeyEvent: _onKey,
+                  child: PinchZoom(
+                    size: size,
+                    onSize: ref.read(terminalTextSizeProvider.notifier).set,
+                    child: _withExit(
+                      TerminalView(
+                        _session.terminal,
+                        controller: _session.controller,
+                        focusNode: _focus,
+                        autofocus: true,
+                        theme: terminalTheme(context.c),
+                        textStyle: TerminalStyle(fontFamily: AppText.mono, fontSize: size),
+                        // It has its own text size, which decides how many columns fit.
+                        textScaler: TextScaler.noScaling,
+                        padding: const EdgeInsets.all(6),
+                        // xterm's own handling of the phone's keyboard repeats letters that are typed quickly.
+                        hardwareKeyboardOnly: true,
+                        onTapUp: (_, _) => _keyboard.currentState?.show(),
+                        readOnly: _session.phase != ShellPhase.open,
+                        shortcuts: const {},
+                        onKeyEvent: _onKey,
+                      ),
+                    ),
                   ),
                 ),
               ),

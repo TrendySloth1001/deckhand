@@ -70,6 +70,8 @@ class _DatabaseScreenState extends ConsumerState<DatabaseScreen> {
     return AppPage(
       title: db.name,
       subtitle: DatabaseStatusLine(db),
+      leading: AppLogo(db.name, brands: [db.engine.name], icon: LucideIcons.database, size: 36),
+      actions: [if (!db.stopped) ConsoleButton(resource)],
       tabs: AppTabs(tabs: tabs, selected: tab, onSelect: (t) => setState(() => _tab = t)),
       onRefresh: _refresh,
       bottomBar: DatabaseActionBar(db),

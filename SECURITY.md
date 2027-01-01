@@ -11,6 +11,7 @@ Deckhand holds a token, and optionally an SSH key, that can control your servers
 - Marks copied passwords as sensitive, and keeps them off your other devices. On iPhone they leave the clipboard after a minute. On Android they leave it after a minute too, but if you are in another app then, only when you open Deckhand again.
 - Deletes the files it makes to share a log when sharing ends. What is left over, such as a backup picked for a restore, goes at the next start and when you sign out. These files aren't encrypted by the app.
 - Talks to Coolify over https only, and doesn't follow redirects, so the token can't be sent to another address.
+- Reads the logos of your apps straight from their own websites, over https, without your token or cookies. Those sites see a visit from your phone, as with a browser. No other service is asked.
 - Checks each server's SSH fingerprint with you the first time, and refuses to connect if it changes.
 - Hides its screen in the app switcher.
 - Deletes its SSH key when you sign out of the last Coolify. Your servers still list the public half, so Deckhand remembers which ones and shows the command that removes it, until you say it is done.

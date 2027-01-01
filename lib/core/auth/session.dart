@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
 import '../api/json.dart';
+import '../device/logos.dart';
 import '../device/temp_files.dart';
 import '../ssh/old_keys.dart';
 import '../ssh/phone_key.dart';
@@ -221,6 +222,7 @@ class SessionController extends AsyncNotifier<Session> {
       await ref.read(phoneKeysProvider).forget();
       ref.invalidate(phoneKeysProvider);
     }
+    unawaited(clearLogos());
     unawaited(wipeTempFiles());
   }
 }

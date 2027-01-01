@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/theme/app_colors.dart';
 import 'buttons.dart';
+import 'full_view.dart';
 
 /// Widths at which the layout changes.
 abstract final class Breaks {
@@ -18,6 +19,7 @@ class AppPage extends StatelessWidget {
     super.key,
     required this.title,
     this.titleWidget,
+    this.leading,
     this.subtitle,
     this.actions = const [],
     this.tabs,
@@ -31,6 +33,9 @@ class AppPage extends StatelessWidget {
 
   final String title;
   final Widget? titleWidget;
+
+  /// A logo before the title. Very large letters need its room.
+  final Widget? leading;
 
   /// One quiet line under the title, for example the project and environment.
   final Widget? subtitle;
@@ -77,12 +82,12 @@ class AppPage extends StatelessWidget {
       if (onRefresh != null) content = RefreshIndicator(onRefresh: onRefresh!, color: c.accentText, backgroundColor: c.raised, child: content);
     }
     final width = narrow ? 720.0 : Breaks.maxContent;
-    return LayoutBuilder(builder: (context, box) {
+    Widget page(bool full) => LayoutBuilder(builder: (context, box) {
       // On a wide screen the title, tabs and bottom buttons keep to the same column as the content.
       final side = math.max(0.0, (box.maxWidth - width) / 2);
       return Scaffold(
         backgroundColor: c.app,
-        appBar: AppBar(
+        appBar: full ? null : AppBar(
           backgroundColor: c.app,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
@@ -93,14 +98,14 @@ class AppPage extends StatelessWidget {
           titleSpacing: canPop ? 0 : 16 + side,
           centerTitle: false,
           toolbarHeight: subtitle == null ? 52 : 62,
-          title: Column(
+          title: _beside(context.largeText ? null : leading, Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Semantics(header: true, child: titleWidget ?? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.t.page.copyWith(fontSize: canPop ? 17 : 20))),
               if (subtitle != null) DefaultTextStyle.merge(style: context.t.caption, maxLines: 1, overflow: TextOverflow.ellipsis, child: subtitle!),
             ],
-          ),
+          )),
           actions: [...actions, SizedBox(width: 4 + side)],
           bottom: tabs?._inset(side) ?? PreferredSize(preferredSize: const Size.fromHeight(1), child: Container(height: 1, color: c.cardBorder)),
         ),
@@ -108,10 +113,48 @@ class AppPage extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(constraints: BoxConstraints(maxWidth: body != null ? double.infinity : width), child: content),
         ),
-        bottomNavigationBar: bottomBar == null ? null : SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(12 + side, 6, 12 + side, 8), child: bottomBar)),
+        bottomNavigationBar: bottomBar == null || full ? null : SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(12 + side, 6, 12 + side, 8), child: bottomBar)),
       );
     });
+    if (body == null) return page(false);
+    return ValueListenableBuilder(
+      valueListenable: fullView,
+      // The same widgets in both, so what the body shows stays as it is.
+      builder: (context, full, _) => _Full(
+        on: full,
+        child: page(full),
+      ),
+    );
   }
+}
+
+Widget _beside(Widget? leading, Widget title) =>
+    leading == null ? title : Row(children: [leading, const SizedBox(width: 10), Expanded(child: title)]);
+
+/// Ends the full view with the phone's back button, and when the page closes.
+class _Full extends StatefulWidget {
+  const _Full({required this.on, required this.child});
+  final bool on;
+  final Widget child;
+  @override
+  State<_Full> createState() => _FullState();
+}
+
+class _FullState extends State<_Full> {
+  @override
+  void dispose() {
+    if (widget.on) WidgetsBinding.instance.addPostFrameCallback((_) => setFullView(false));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: !widget.on,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) setFullView(false);
+        },
+        child: widget.child,
+      );
 }
 
 class AppTab {

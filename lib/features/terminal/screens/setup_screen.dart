@@ -140,8 +140,7 @@ class _SetupState extends ConsumerState<_Setup> {
 
   /// Coolify's own name often leads to Cloudflare or another proxy, which carries web pages but not SSH.
   bool get _throughProxy => switch (_problem) {
-    SshException(kind: SshErrorKind.unreachable) =>
-      widget.target.host == ref.read(sessionProvider).value?.active?.host,
+    SshException(kind: SshErrorKind.unreachable) => widget.target.host == ref.read(sessionProvider).value?.active?.host,
     _ => false,
   };
 

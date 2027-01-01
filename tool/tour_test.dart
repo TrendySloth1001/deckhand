@@ -1,3 +1,4 @@
+// ignore_for_file: invalid_use_of_visible_for_testing_member
 /// Draws every page of the app, with made-up data, into build/tour/, one folder per look. Run it with:
 ///   flutter test tool/tour_test.dart
 /// Any overflow or error while drawing fails it.
@@ -7,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:deckhand/core/device/logos.dart';
 import 'package:deckhand/core/router.dart';
 import 'package:deckhand/core/theme/app_colors.dart';
 import 'package:deckhand/core/theme/theme_controller.dart';
@@ -123,6 +125,15 @@ void main() {
     if (only != null && only != name) continue;
     testApp(name, (tester) async {
       await tester.runAsync(_icons);
+      debugLogos = {
+        'shop.example.com': _logo('#0F766E', '<path d="M20 26h24l-3 20H23z" fill="#fff"/><path d="M26 26a6 6 0 0 1 12 0" stroke="#fff" stroke-width="3" fill="none"/>'),
+        'checkout.example.com': _logo('#1D4ED8', '<rect x="16" y="22" width="32" height="21" rx="4" fill="#fff"/><path d="M16 29h32" stroke="#1D4ED8" stroke-width="4"/>'),
+        'news.example.com': _logo('#C2410C', '<path d="M16 22h32v22H16z" fill="#fff"/><path d="M16 22l16 12 16-12" stroke="#C2410C" stroke-width="3" fill="none"/>'),
+      };
+      for (final (brand, color) in const [('postgresql', '#336791'), ('redis', '#D82C20'), ('mysql', '#00758F')]) {
+        debugLogos![brand] = _logo(color, '<circle cx="32" cy="32" r="14" fill="#fff"/>');
+      }
+      addTearDown(() => debugLogos = null);
       final mock = (await tester.runAsync(() => MockCoolify.start(speed: 50)))!;
       addTearDown(() => tester.runAsync(mock.stop));
       final app = await openApp(tester, mock, Routes.home, size: v.size, textScale: v.text, brightness: v.b);
@@ -156,3 +167,8 @@ Future<void> _icons() async {
     await l.load();
   }
 }
+
+Logo _logo(String color, String shape) => Logo(
+  utf8.encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M0 0h64v64H0z" fill="$color"/>$shape</svg>'),
+  fills: true,
+);

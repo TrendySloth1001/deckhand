@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/deployments.dart';
 import 'deploy_actions.dart';
 import 'status_row.dart';
@@ -24,6 +25,7 @@ class DeploymentRow extends ConsumerWidget {
     ];
     return StatusRow(
       title: d.appName,
+      leading: LogoById(d.appUuid, d.appName),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

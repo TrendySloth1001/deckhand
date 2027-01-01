@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,8 +14,8 @@ const _tabs = [
   (Routes.home, 'Home', LucideIcons.house),
   (Routes.apps, 'Apps', LucideIcons.layoutGrid),
   (Routes.servers, 'Servers', LucideIcons.server),
-  (Routes.activity, 'Activity', LucideIcons.rocket),
-  (Routes.more, 'More', LucideIcons.settings),
+  (Routes.activity, 'Activity', LucideIcons.activity),
+  (Routes.more, 'More', LucideIcons.ellipsis),
 ];
 
 int _tabFor(String location) {
@@ -115,11 +116,11 @@ class _AppShellState extends ConsumerState<AppShell> {
             left: 0,
             right: 0,
             bottom: 0,
-            height: taken + 16,
+            height: taken,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.app.withValues(alpha: 0), c.app], stops: const [0, 0.75]),
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.app.withValues(alpha: 0), c.app], stops: const [0, 0.9]),
                 ),
               ),
             ),
@@ -131,64 +132,58 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-/// The five main tabs on a phone, in a rounded bar above the bottom edge.
+/// The five main tabs on a phone, in a capsule of frosted glass. Only the open one says its name, which keeps it calm.
 class FloatingBar extends StatelessWidget {
   const FloatingBar({super.key, required this.selected, required this.onSelect});
   final int selected;
   final ValueChanged<int> onSelect;
-  static const height = 64.0;
-  static const _inset = 6.0, _radius = 22.0;
+  static const height = 58.0;
+  static const _inset = 6.0;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final shape = BorderRadius.circular(_radius);
+    final shape = BorderRadius.circular(height / 2);
     return Center(
       heightFactor: 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Container(
-          height: height,
-          decoration: BoxDecoration(
-            color: c.raised,
-            borderRadius: shape,
-            border: Border.all(color: c.controlBorder),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 20, offset: const Offset(0, 6))],
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            borderRadius: shape,
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
+      child: Container(
+        height: height,
+        constraints: const BoxConstraints(maxWidth: 380),
+        decoration: BoxDecoration(
+          borderRadius: shape,
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.dark ? 0.4 : 0.08), blurRadius: 24, offset: const Offset(0, 8))],
+        ),
+        child: ClipRRect(
+          borderRadius: shape,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: Container(
               padding: const EdgeInsets.all(_inset),
-              child: Stack(children: [
-                AnimatedAlign(
-                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment(-1 + 2 * selected / (_tabs.length - 1), 0),
-                  child: FractionallySizedBox(
-                    widthFactor: 1 / _tabs.length,
-                    heightFactor: 1,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(color: c.accentTint, borderRadius: BorderRadius.circular(_radius - _inset)),
-                    ),
-                  ),
-                ),
-                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              decoration: BoxDecoration(
+                color: c.raised.withValues(alpha: 0.82),
+                borderRadius: shape,
+                border: Border.all(color: c.cardBorder),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Row(children: [
                   for (final (i, t) in _tabs.indexed)
-                    Expanded(
-                      child: _BarItem(
-                        icon: t.$3,
-                        label: t.$2,
-                        selected: i == selected,
-                        onTap: () {
-                          if (i != selected) HapticFeedback.selectionClick();
-                          onSelect(i);
-                        },
+                    if (i == selected)
+                      _BarItem(icon: t.$3, label: t.$2, selected: true, onTap: () => onSelect(i))
+                    else
+                      Expanded(
+                        child: _BarItem(
+                          icon: t.$3,
+                          label: t.$2,
+                          selected: false,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            onSelect(i);
+                          },
+                        ),
                       ),
-                    ),
                 ]),
-              ]),
+              ),
             ),
           ),
         ),
@@ -207,21 +202,51 @@ class _BarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final time = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260);
+    final shape = BorderRadius.circular(FloatingBar.height / 2);
+    final on = selected ? 1.0 : 0.0;
     return Semantics(
+      container: true,
       button: true,
       selected: selected,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(FloatingBar._radius - FloatingBar._inset),
-        onTap: onTap,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon, size: 20, color: selected ? c.accentText : c.fgDim),
-          const SizedBox(height: 3),
-          // Large text settings would push five labels out of the bar.
-          MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.2,
-            child: Text(label, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: TextStyle(fontFamily: 'Geist', fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? c.fg : c.fgDim)),
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          borderRadius: shape,
+          onTap: onTap,
+          child: TweenAnimationBuilder<double>(
+            // Grows from nothing when its tab is opened.
+            tween: Tween(begin: 0, end: on),
+            duration: time,
+            curve: Curves.easeOutCubic,
+            builder: (context, open, _) => Container(
+              height: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: 16 * open),
+              decoration: BoxDecoration(color: c.accent.withValues(alpha: open), borderRadius: shape),
+              child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 21, color: Color.lerp(c.fgDim, c.onAccent, open)),
+                if (selected)
+                  ClipRect(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: open,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        // Large text settings would push the other tabs out of the bar.
+                        child: MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.2,
+                          child: Text(label, maxLines: 1, softWrap: false, style: context.t.title.copyWith(fontSize: 13, height: 1.2, color: c.onAccent)),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
           ),
-        ]),
+        ),
       ),
     );
   }

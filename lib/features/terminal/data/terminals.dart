@@ -78,17 +78,24 @@ class Terminals extends Notifier<List<TerminalSession>> {
   }
 }
 
-final terminalTextSizeProvider = NotifierProvider<TerminalTextSize, int>(TerminalTextSize.new);
+final terminalTextSizeProvider = NotifierProvider<TerminalTextSize, double>(TerminalTextSize.new);
 
-class TerminalTextSize extends Notifier<int> {
-  static const _key = 'terminal.textSize';
+class TerminalTextSize extends Notifier<double> {
+  static const _key = 'terminal.letters';
   static const sizes = [9, 10, 11, 12, 13, 14, 16, 18, 20, 24];
+  static const smallest = 5.0, largest = 28.0;
 
   @override
-  int build() => ref.watch(prefsProvider).getInt(_key) ?? 12;
+  double build() => ref.watch(prefsProvider).getDouble(_key) ?? 12;
 
-  void set(int size) {
-    state = size;
-    ref.read(prefsProvider).setInt(_key, size);
+  /// In steps, because each size makes programs draw their screen again.
+  void set(double size) {
+    final s = (size.clamp(smallest, largest) * 4).round() / 4;
+    if (s == state) return;
+    state = s;
+    ref.read(prefsProvider).setDouble(_key, s);
   }
+
+  /// The largest letters with which [columns] fit in [width]. A letter is 0.6 as wide as its size.
+  static double fitting(int columns, double width) => ((width - 12) / columns / 0.6 * 4).floorToDouble() / 4;
 }

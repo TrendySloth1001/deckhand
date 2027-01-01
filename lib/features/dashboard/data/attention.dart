@@ -9,9 +9,18 @@ import 'overview.dart';
 /// Something on the home screen that should be looked at.
 @immutable
 class AttentionItem {
-  const AttentionItem({required this.title, required this.text, required this.tone, required this.route});
+  const AttentionItem({
+    required this.title,
+    required this.text,
+    required this.tone,
+    required this.route,
+    this.resource,
+  });
   final String title, text, route;
   final Tone tone;
+
+  /// The uuid of the app or database. Null for a server.
+  final String? resource;
 }
 
 /// Servers first, because a broken server explains most other trouble.
@@ -47,7 +56,15 @@ List<AttentionItem> findAttention({
       _ => null,
     };
     if (problem != null) {
-      items.add(AttentionItem(title: r.name, text: '${r.typeLabel}: ${problem.$1}', tone: problem.$2, route: r.route));
+      items.add(
+        AttentionItem(
+          title: r.name,
+          text: '${r.typeLabel}: ${problem.$1}',
+          tone: problem.$2,
+          route: r.route,
+          resource: r.uuid,
+        ),
+      );
     }
   }
   final seen = <String>{};
@@ -64,6 +81,7 @@ List<AttentionItem> findAttention({
           text: 'Deployment failed ${timeAgo(at)}',
           tone: Tone.error,
           route: Routes.deployment(d.uuid),
+          resource: d.appUuid ?? '',
         ),
       );
     }

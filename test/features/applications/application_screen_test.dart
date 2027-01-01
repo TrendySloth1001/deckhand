@@ -70,13 +70,13 @@ void main() {
       ('Logs', 'storefront'),
       ('Deploys', 'History'),
       ('Variables', 'Environment variables'),
-      ('Settings', 'Build & deploy'),
     ]) {
       await t.tap(find.descendant(of: find.byType(ShortcutBar), matching: find.text(label)));
       await settle(tester);
       await check(label, text);
     }
     for (final (label, text) in [
+      ('Settings', 'Build & deploy'),
       ('Containers and usage', 'Containers'),
       ('Storage', 'Storage'),
       ('Scheduled tasks', 'Scheduled tasks'),

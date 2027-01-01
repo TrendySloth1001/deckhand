@@ -43,6 +43,28 @@ void main() {
     expect(b.ssh.shells, hasLength(1));
   });
 
+  terminalTest('the console of an app opens its only container, and lists several', (b) async {
+    String line(String name) => '{"Names":"$name","Image":"postgres:16","Status":"Up"}\n';
+    final other = line('someone-else');
+    b.ssh.answers['docker ps'] = SshResult(0, '${line('web-abc123-1')}$other', '');
+    await b.setUp(mainServer);
+    await b.go(Routes.console(mainServer, of: 'abc123', name: 'shop'));
+    expect(find.text('web-abc123-1'), findsWidgets);
+    expect(find.text('Open a console in'), findsNothing);
+    b.ssh.answers['docker ps'] = SshResult(0, '${line('web-abc123-1')}${line('worker-abc123-1')}$other', '');
+    await b.go(Routes.home);
+    await b.go(Routes.console(mainServer, of: 'abc123', name: 'shop'));
+    expect(find.text('Open a console in'), findsOneWidget);
+    expect(find.text('worker-abc123-1'), findsOneWidget);
+    expect(find.text('someone-else'), findsNothing);
+  });
+
+  terminalTest('the console of an app starts with setting SSH up', (b) async {
+    await b.go(Routes.console(mainServer, of: 'abc123', name: 'shop'));
+    expect(find.text('Open a console in'), findsNothing);
+    expect(find.textContaining('SSH'), findsWidgets);
+  });
+
   terminalTest('a hostile container name is refused', (b) async {
     await b.setUp(mainServer);
     await b.go(Routes.shell(mainServer, container: r"x'; $(reboot) #"));

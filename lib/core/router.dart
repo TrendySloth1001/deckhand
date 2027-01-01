@@ -26,7 +26,7 @@ abstract final class Routes {
   static const search = '/search', audit = '/audit', terminal = '/terminal', vulnerabilities = '/vulnerabilities';
 
   /// Every app of every project on one page.
-  static const apps = '/apps';
+  static const apps = '/apps', databases = '/apps?show=databases';
 
   /// From a GitHub repository to a deployment.
   static const import = '/import';
@@ -42,6 +42,10 @@ abstract final class Routes {
   static String vulnerabilitiesOf(String kind, String uuid) => '/vulnerabilities/$kind/$uuid';
   static String serviceDns(String uuid) => '/more/dns/services/$uuid';
   static String deployment(String uuid) => '/deployments/$uuid';
+
+  /// The containers of one resource, to open a shell in.
+  static String console(String serverUuid, {required String of, required String name}) =>
+      Uri(path: '/terminal/$serverUuid/targets', queryParameters: {'of': of, 'name': name}).toString();
 
   /// A shell on a server, or inside a container when [container] is given.
   static String shell(String serverUuid, {String? container}) =>

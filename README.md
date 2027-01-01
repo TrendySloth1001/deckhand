@@ -8,7 +8,7 @@ Watch and control your own [Coolify](https://coolify.io) from your phone. Built 
 
 Deckhand is an unofficial project. It is not made by, or affiliated with, Coolify or coolLabs.
 
-![Home, all apps, an application, its logs and a server, with made-up data](docs/screens/overview.png)
+![Home, all apps, an application and its logs, with made-up data](docs/screens/overview.png)
 
 ## What it does
 
@@ -16,9 +16,10 @@ Deckhand is an unofficial project. It is not made by, or affiliated with, Coolif
 - **Apps:** every app of every project on one page. Hold one to deploy, restart or open its logs
 - **Deploy from GitHub:** pick a repository and branch, set a domain, and follow the deployment
 - **Projects, applications, databases and services:** deploy, start, stop, restart, roll back, edit settings, variables, storage, backups and scheduled tasks
-- **Deployments and logs,** live
+- **Deployments and logs,** live, with errors in colour, filters, full screen and pinch to zoom
 - **Servers:** proxy, cleanup, security, destinations, and live graphs of processor, memory, disk and network use
-- **Terminal** on a server or inside a container
+- **Terminal** on a server, or in the containers of an app in one tap. Full screen, and pinch to zoom
+- **Logos** of your apps, databases and services
 - **Keys, notifications, storages, sources, tags and team**
 - **Ten colours** in light, dark and black, or your own colour
 
@@ -28,6 +29,7 @@ Settings always open as plain details. Editing happens behind an Edit button.
 
 - **API token.** Deckhand talks straight to your Coolify with a token you create there. There is no Deckhand server in between, and no tracking.
 - **SSH, for the terminal and live usage.** Coolify's API offers neither. The phone makes its own key, which you can replace at any time, and you allow it on your server if you want these features.
+- **Your apps' websites,** only to show their logos.
 - Tokens and keys are kept in the phone's Keychain or Keystore. The app opens with a fingerprint, face or PIN.
 
 Some things are only possible on Coolify's website, such as creating API tokens, sign-in providers, and updating Coolify itself.

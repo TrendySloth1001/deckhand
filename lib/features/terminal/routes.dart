@@ -8,7 +8,14 @@ import 'screens/terminal_screen.dart';
 
 final terminalRoutes = <RouteBase>[
   GoRoute(path: '/terminal', builder: (_, _) => const TerminalScreen()),
-  GoRoute(path: '/terminal/:server/targets', builder: (_, s) => TargetsScreen(s.pathParameters['server']!)),
+  GoRoute(
+    path: '/terminal/:server/targets',
+    builder: (_, s) => TargetsScreen(
+      s.pathParameters['server']!,
+      of: s.uri.queryParameters['of'],
+      name: s.uri.queryParameters['name'],
+    ),
+  ),
   GoRoute(path: '/terminal/:server/setup', builder: (_, s) => SetupScreen(s.pathParameters['server']!)),
   GoRoute(
     path: '/terminal/:server',

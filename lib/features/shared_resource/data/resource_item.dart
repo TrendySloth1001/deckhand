@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/json.dart';
 import '../../../core/api/providers.dart';
+import '../../../core/device/logos.dart';
 import '../../../ui/ui.dart';
 import '../resource_ref.dart';
 
@@ -18,6 +19,12 @@ final resourceItemsProvider = FutureProvider.autoDispose<List<ResourceItem>>(
       ResourceItem.fromJson(j, j.str('type') ?? 'application'),
   ],
 );
+
+/// By uuid, read once. For finding an app's logo where its status isn't needed.
+final resourcesOnceProvider = FutureProvider<Map<String, ResourceItem>>((ref) async {
+  ref.watch(apiProvider);
+  return {for (final r in await ref.read(resourceItemsProvider.future)) r.uuid: r};
+});
 
 /// The names are the last part of the API address.
 enum ResourceAction { start, restart, stop }
@@ -48,6 +55,7 @@ class ResourceItem {
     this.environmentId,
     this.description,
     this.domain,
+    this.brand,
     this.server,
   });
 
@@ -67,10 +75,19 @@ class ResourceItem {
         ResourceKind.service => j.str('service_type') ?? 'Docker Compose',
         ResourceKind.database => databaseName(type),
       },
+      brand: switch (kind) {
+        ResourceKind.application => brandOf(j.str('docker_registry_image_name')),
+        ResourceKind.service => j.str('service_type'),
+        ResourceKind.database => type.replaceFirst('standalone-', ''),
+      },
       status: ResourceStatus.parse(j.str('status')),
       environmentId: j.integer('environment_id'),
       description: j.str('description'),
-      domain: j.str('fqdn')?.split(',').first.trim().replaceFirst(RegExp('^https?://'), ''),
+      domain: (j.str('fqdn') ?? j.objects('applications').map((a) => a.str('fqdn')).nonNulls.firstOrNull)
+          ?.split(',')
+          .first
+          .trim()
+          .replaceFirst(RegExp('^https?://'), ''),
       server: j.object('destination')?.object('server')?.str('name'),
     );
   }
@@ -85,6 +102,9 @@ class ResourceItem {
   final int? environmentId;
   final String? description;
   final String? domain;
+
+  /// The product it runs, as Coolify names its logo: `postgresql`, `plausible`.
+  final String? brand;
 
   /// Only known when the token may read secrets.
   final String? server;

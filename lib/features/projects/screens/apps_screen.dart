@@ -29,7 +29,10 @@ enum _Show {
 
 /// Every app of every project on one page, under the names of their projects.
 class AppsScreen extends ConsumerStatefulWidget {
-  const AppsScreen({super.key});
+  const AppsScreen({super.key, this.show});
+
+  /// The name of a filter to begin with.
+  final String? show;
 
   @override
   ConsumerState<AppsScreen> createState() => _AppsScreenState();
@@ -37,7 +40,7 @@ class AppsScreen extends ConsumerStatefulWidget {
 
 class _AppsScreenState extends ConsumerState<AppsScreen> {
   String _query = '';
-  _Show _show = _Show.apps;
+  late _Show _show = _Show.values.asNameMap()[widget.show] ?? _Show.apps;
 
   Future<void> _refresh() {
     ref

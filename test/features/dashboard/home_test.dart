@@ -18,16 +18,17 @@ void main() {
     await openApp(tester, mock, Routes.home, size: const Size(390, 3000));
     expect(find.text('Test Coolify'), findsOneWidget);
     expect(find.textContaining('apps are running'), findsOneWidget);
-    expect(find.textContaining('need attention.'), findsOneWidget);
+    expect(find.textContaining('need attention'), findsOneWidget);
     expect(find.text('Server: not reachable'), findsOneWidget);
     expect(find.text('Application: unhealthy'), findsOneWidget);
     expect(find.text('Application: keeps crashing and restarting'), findsOneWidget);
     expect(find.text('Service: degraded'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Show 2 more'));
     expect(find.textContaining('Deployment failed'), findsOneWidget);
     expect(find.text('1 resource needs a security update now.'), findsOneWidget);
     expect(find.text('Online shop'), findsOneWidget);
     expect(find.text('Recent deployments'), findsOneWidget);
-    expect(find.text('Nothing needs your attention.'), findsNothing);
+    expect(find.text('Nothing needs your attention'), findsNothing);
   });
 
   testApp('an app added to Home stays there, opens its menu when held, and can be taken off', (tester) async {

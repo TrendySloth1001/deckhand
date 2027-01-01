@@ -186,7 +186,7 @@ class _ProjectCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const RowIcon(LucideIcons.layers),
+          AppLogo(project.name, sites: [for (final r in resources ?? const <ResourceItem>[]) r.domain]),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
