@@ -20,6 +20,7 @@ class TerminalSession extends ChangeNotifier {
     required this.serverUuid,
     required this.serverName,
     required this.container,
+    this.number = 1,
     required Future<SshLease> Function() open,
   }) : _open = open {
     terminal
@@ -31,10 +32,18 @@ class TerminalSession extends ChangeNotifier {
   final String serverUuid;
   final String serverName;
   final String? container;
+
+  /// Tells several in the same place apart.
+  final int number;
+  final opened = DateTime.now();
+  String? _name;
   final Future<SshLease> Function() _open;
 
   final terminal = CalmTerminal();
   final controller = TerminalController();
+
+  /// Changes whenever something was printed.
+  final printed = ValueNotifier(0);
 
   ShellPhase phase = ShellPhase.connecting;
 
@@ -51,8 +60,33 @@ class TerminalSession extends ChangeNotifier {
   int _round = 0;
   bool _closed = false;
 
-  String get title => container ?? serverName;
-  String get place => container == null ? 'Server' : serverName;
+  String get title => _name ?? (number == 1 ? _where : '$_where ($number)');
+  String get _where => container ?? serverName;
+  String get name => _name ?? '';
+
+  /// An empty name brings the usual title back.
+  void rename(String name) {
+    final n = name.trim();
+    _name = n.isEmpty ? null : n;
+    notifyListeners();
+  }
+
+  /// What is on the last line with something on it, as a hint of what goes on here.
+  String get lastLine {
+    final lines = terminal.buffer.lines;
+    for (var i = lines.length - 1; i >= 0 && i >= lines.length - 200; i--) {
+      final text = lines[i].getText().trim();
+      if (text.isNotEmpty) return text;
+    }
+    return '';
+  }
+
+  /// What [title] doesn't say: the server, and with a name of its own the container too.
+  String get place => switch ((_name, container)) {
+    (null, null) => 'Server',
+    (_, null) || (null, _) => serverName,
+    (_, final c?) => '$c · $serverName',
+  };
 
   Future<void> start() async {
     if (_closed) return;
@@ -78,7 +112,10 @@ class TerminalSession extends ChangeNotifier {
       _output = const Utf8Decoder(allowMalformed: true)
           .bind(shell.output)
           .listen(
-            terminal.write,
+            (text) {
+              terminal.write(text);
+              printed.value++;
+            },
             onDone: () {
               if (round == _round) _end(_why(shell.exitCode, DateTime.now().difference(since)));
             },

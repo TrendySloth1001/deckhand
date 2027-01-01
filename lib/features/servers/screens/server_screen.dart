@@ -102,7 +102,7 @@ class _ServerScreenState extends ConsumerState<ServerScreen> {
         AppIconButton(
           LucideIcons.terminal,
           label: 'Terminal',
-          onPressed: () => context.push(Routes.shell(widget.uuid)),
+          onPressed: () => context.push(Routes.terminal),
         ),
       ],
       tabs: AppTabs(tabs: _tabs, selected: _tab, onSelect: (t) => setState(() => _tab = t)),

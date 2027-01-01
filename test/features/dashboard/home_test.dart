@@ -105,7 +105,14 @@ void main() {
   });
 
   testApp('a server row shows live usage only when SSH is set up', (tester) async {
-    const server = ServerSummary(uuid: 's', name: 'one', status: ResourceStatus('Ready', Tone.success), ok: true);
+    const gb = 1024 * 1024 * 1024;
+    const server = ServerSummary(
+      uuid: 's',
+      name: 'one',
+      description: "This is the server where Coolify is running on. Don't delete this!",
+      status: ResourceStatus('Ready', Tone.success),
+      ok: true,
+    );
     Future<void> show(bool ready) => tester.pumpWidget(
       ProviderScope(
         key: ValueKey(ready),
@@ -113,7 +120,17 @@ void main() {
           sshReadyProvider.overrideWith((ref, _) async => ready),
           usageProvider.overrideWith(
             (ref, _) => Stream.value(
-              UsageHistory(samples: [ServerUsage(at: DateTime(2027), cpuPercent: 42, memUsed: 1, memTotal: 2)]),
+              UsageHistory(
+                samples: [
+                  ServerUsage(
+                    at: DateTime(2027),
+                    cpuPercent: 42,
+                    memUsed: 31 * gb,
+                    memTotal: 62 * gb,
+                    uptime: const Duration(days: 12),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -130,6 +147,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('42%'), findsOneWidget);
     expect(find.text('50%'), findsOneWidget);
+    expect(find.text('31 of 62 GB'), findsOneWidget);
+    expect(find.text('Runs Coolify · up 12 days'), findsOneWidget);
     // Unknown is not zero.
     expect(find.text('–'), findsOneWidget);
   });

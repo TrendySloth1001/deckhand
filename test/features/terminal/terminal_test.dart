@@ -15,6 +15,8 @@ void main() {
   terminalTest('goes from the list to a container', (b) async {
     await b.setUp(mainServer);
     await b.go(Routes.terminal);
+    expect(find.text('No open sessions'), findsOneWidget);
+    await b.tap('New session');
     expect(find.text('root@server.example.com'), findsOneWidget);
     expect(find.text("Coolify can't reach it"), findsOneWidget);
     await b.tap('apps-main');
@@ -26,6 +28,10 @@ void main() {
     shell.say('hello from the container\r\n');
     await b.tester.pump();
     expect(screen(b), contains('hello from the container'));
+    // Back leads to the sessions, not to the choice of a container.
+    await b.tap(find.byTooltip('Back'));
+    expect(find.text('1 session'), findsOneWidget);
+    expect(find.text('hello from the container'), findsOneWidget);
   });
 
   terminalTest('asks for the fingerprint first, and opens nothing without it', (b) async {
@@ -189,14 +195,41 @@ void main() {
       b.app.read(terminalsProvider).first.terminal,
     );
     await b.go(Routes.terminal);
-    expect(find.text('Open sessions'), findsOneWidget);
+    expect(find.text('2 sessions'), findsOneWidget);
+    expect(find.text('apps-main (2)'), findsOneWidget);
     expect(b.ssh.shells.where((s) => s.closed), isEmpty);
-    await b.tap(find.byTooltip('Close apps-main').first);
-    await b.tap(find.byTooltip('Close apps-main').first);
-    expect(find.text('Open sessions'), findsNothing);
+    await b.tap(find.byTooltip('Options for apps-main (2)'));
+    await b.tap('Close session');
+    expect(b.ssh.shells.where((s) => s.closed), isEmpty);
+    await b.tap('Close session');
+    expect(find.text('1 session'), findsOneWidget);
+    expect(b.ssh.shells.map((s) => s.closed), [false, true]);
+    await b.tap(find.byTooltip('Options for apps-main'));
+    await b.tap('New session here');
+    expect(b.ssh.shells, hasLength(3));
+    await b.tap(find.byTooltip('Back'));
+    await settle(b.tester);
+    await b.tap(find.byTooltip('Close all'));
+    await b.tap('Close all');
+    expect(find.text('No open sessions'), findsOneWidget);
     expect(b.ssh.shells.every((s) => s.closed), isTrue);
     await b.tester.pump(const Duration(seconds: 11));
     expect(b.ssh.open, 0);
+  });
+
+  terminalTest('a session can have a name of its own', (b) async {
+    await b.setUp(mainServer);
+    await b.go(Routes.shell(mainServer));
+    await b.go(Routes.terminal);
+    await b.tap(find.byTooltip('Options for apps-main'));
+    await b.tap('Rename');
+    await b.tester.enterText(find.byType(TextField).last, ' backups ');
+    await b.tap('Save');
+    expect(find.text('backups'), findsOneWidget);
+    expect(find.textContaining('Connected · apps-main'), findsOneWidget);
+    await b.tap('backups');
+    expect(find.byType(TerminalView), t.findsOneWidget);
+    expect(b.ssh.shells, hasLength(1));
   });
 
   terminalTest('changes the text size and remembers it', (b) async {
@@ -262,7 +295,7 @@ void main() {
           await settle(b.tester, rounds: 3);
           b.tester.view.viewInsets = FakeViewPadding.zero;
           await b.go(Routes.terminal);
-          expect(find.text('Open sessions'), findsOneWidget);
+          expect(find.text('1 session'), findsOneWidget);
         },
         size: size,
         textScale: scale,

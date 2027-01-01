@@ -24,6 +24,7 @@ final terminalRoutes = <RouteBase>[
       serverUuid: s.pathParameters['server']!,
       container: s.uri.queryParameters['container'],
       sessionId: s.uri.queryParameters['session'],
+      another: s.uri.queryParameters.containsKey('new'),
     ),
   ),
 ];

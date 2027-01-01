@@ -70,7 +70,7 @@ class _TargetsScreenState extends ConsumerState<TargetsScreen> {
                 AppRow(
                   leading: const RowIcon(LucideIcons.terminal),
                   title: 'Open a terminal on the server',
-                  onTap: () => context.push(Routes.shell(uuid)),
+                  onTap: () => context.pushReplacement(TerminalPaths.another(uuid)),
                 ),
                 AppRow(
                   leading: const RowIcon(LucideIcons.keyRound),
@@ -119,6 +119,9 @@ class _TargetsScreenState extends ConsumerState<TargetsScreen> {
     leading: AppLogo(c.name, brands: [?brandOf(c.image)], icon: LucideIcons.box),
     title: c.name,
     subtitle: Text([?c.status, ?c.image].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
-    onTap: () => context.push(Routes.shell(widget.serverUuid, container: c.name)),
+    // After a new session, going back leads to the list of sessions.
+    onTap: () => widget.of == null
+        ? context.pushReplacement(TerminalPaths.another(widget.serverUuid, container: c.name))
+        : context.push(Routes.shell(widget.serverUuid, container: c.name)),
   );
 }

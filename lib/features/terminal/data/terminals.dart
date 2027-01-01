@@ -39,7 +39,16 @@ class Terminals extends Notifier<List<TerminalSession>> {
     if (!server.terminalOn) throw const FormatException('Terminals are turned off for this server in Coolify.');
     if (_all.length >= most) throw const FormatException('Too many sessions are open. Close one first.');
     if (!await _confirm(server.name)) return null;
+    final taken = {
+      for (final s in _all)
+        if (s.serverUuid == server.uuid && s.container == container) s.number,
+    };
+    var number = 1;
+    while (taken.contains(number)) {
+      number++;
+    }
     final session = TerminalSession(
+      number: number,
       id: '${++_count}',
       serverUuid: server.uuid,
       serverName: server.name,

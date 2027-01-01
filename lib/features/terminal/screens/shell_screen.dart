@@ -8,17 +8,21 @@ import '../data/servers.dart';
 import '../data/terminal_session.dart';
 import '../data/terminals.dart';
 import '../paths.dart';
+import '../widgets/session_actions.dart';
 import '../widgets/shell_view.dart';
 import 'setup_screen.dart';
 
 /// A full-screen terminal on a server or in a container. Shows how to set SSH up when that hasn't been done.
 class ShellScreen extends ConsumerStatefulWidget {
-  const ShellScreen({super.key, required this.serverUuid, this.container, this.sessionId});
+  const ShellScreen({super.key, required this.serverUuid, this.container, this.sessionId, this.another = false});
   final String serverUuid;
   final String? container;
 
   /// A session to go back to.
   final String? sessionId;
+
+  /// Opens one more, even if one is open here already.
+  final bool another;
 
   @override
   ConsumerState<ShellScreen> createState() => _ShellScreenState();
@@ -56,7 +60,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         .where((s) => s.serverUuid == widget.serverUuid && s.container == widget.container)
         .lastOrNull;
     if (_id != null) return;
-    if (here != null) {
+    if (here != null && !widget.another) {
       _id = here.id;
       return;
     }
@@ -139,6 +143,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       actions: [
         if (server != null) SheetAction('New session', LucideIcons.plus, () => _another(server)),
         if (all.length > 1) SheetAction('Switch session', LucideIcons.layers, () => _switch(session, all)),
+        SheetAction('Rename', LucideIcons.pencil, () => renameSession(context, session)),
         SheetAction('Text size', LucideIcons.aLargeSmall, _textSize),
         SheetAction('Reconnect', LucideIcons.refreshCw, () => terminals.reconnect(session)),
         SheetAction('SSH settings', LucideIcons.keyRound, _settings),
@@ -189,16 +194,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   }
 
   Future<void> _close(TerminalSession session) async {
-    if (session.phase == ShellPhase.open) {
-      final ok = await confirmAction(
-        context,
-        title: 'Close this session?',
-        text: 'Programs that are still running in it stop.',
-        button: 'Close session',
-      );
-      if (ok == null) return;
-    }
-    ref.read(terminalsProvider.notifier).close(session);
-    if (mounted && context.canPop()) context.pop();
+    if (await closeSession(context, ref, session) && mounted && context.canPop()) context.pop();
   }
 }

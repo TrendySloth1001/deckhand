@@ -92,7 +92,10 @@ class _SetupState extends ConsumerState<_Setup> {
 
   Future<void> _connect([String? password]) => _try(() async {
     if (widget.target.host.isEmpty && password == null) {
-      throw const SshException(SshErrorKind.unreachable, "Enter the server's own IP address first. Tap Edit next to Address.");
+      throw const SshException(
+        SshErrorKind.unreachable,
+        "Enter the server's own IP address first. Tap Edit next to Address.",
+      );
     }
     if (widget.setup == null && password == null) await _save(const {});
     final setup = await ref.read(sshSetupProvider(_uuid).future);
