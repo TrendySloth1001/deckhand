@@ -37,10 +37,10 @@ A feature may import `core`, `ui`, and `features/shared_resource`. Features don'
   - [x] Terminal, SSH keys, live usage
   - [x] Shared resource sections: variables, storage, tasks, logs, tags, DNS, security, danger zone
   - [x] Settings: keys, notifications, storage, sources, shared variables, team, email, appearance
-- [ ] 4. Whole-app checks: analyzer, tests, API coverage against openapi.yaml
-- [ ] 5. Reviews: security, correctness against the API, design and accessibility; fix what they find
-- [ ] 6. Run on the iPhone simulator (main), then a shorter Android check: light, dark, small, large; fix
-- [ ] 7. README, licence, secret scan, publish
+- [x] 4. Whole-app checks: analyzer, tests, API coverage against openapi.yaml
+- [x] 5. Reviews: security, correctness against the API, design and accessibility; fix what they find (one round; the fixes were not reviewed again by a second person)
+- [ ] 6. Run on the iPhone simulator (main), then a shorter Android check: light, dark, small, large; fix (iPhone simulator: main paths, lock, terminal; Android: installs and opens, still to be walked through)
+- [x] 7. README, licence, secret scan, publish
 
 ## Not possible through Coolify's API (handled another way, or left out)
 - `GET /servers/import/check` and `POST /servers/import` are called by the other Coolify during a transfer, so the app doesn't use them.

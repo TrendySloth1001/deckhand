@@ -8,6 +8,8 @@ Watch and control your own [Coolify](https://coolify.io) from your phone. Built 
 
 Deckhand is an unofficial project. It is not made by, or affiliated with, Coolify or coolLabs.
 
+![Home, an application, its logs, a database and a server, with made-up data](docs/screens/overview.png)
+
 ## What it does
 
 - **Home:** what needs attention, running deployments, servers and recent activity
