@@ -130,11 +130,9 @@ final homeServersProvider = FutureProvider.autoDispose<List<ServerSummary>>((ref
   return [for (final j in await ref.watch(apiProvider).getList('/servers')) ServerSummary.fromJson(j)];
 });
 
-/// Every application, service and database. The answer is large, so it is read less often than servers.
-final allResourcesProvider = FutureProvider.autoDispose<List<ResourceSummary>>((ref) async {
-  ref.refreshEvery(const Duration(seconds: 30));
-  return [for (final j in await ref.watch(apiProvider).getList('/resources')) ResourceSummary.fromJson(j)];
-});
+final allResourcesProvider = FutureProvider.autoDispose<List<ResourceSummary>>(
+  (ref) async => [for (final j in await ref.watch(resourcesJsonProvider.future)) ResourceSummary.fromJson(j)],
+);
 
 final allProjectsProvider = FutureProvider.autoDispose<List<ProjectSummary>>(
   (ref) async => [for (final j in await ref.watch(apiProvider).getList('/projects')) ProjectSummary.fromJson(j)],

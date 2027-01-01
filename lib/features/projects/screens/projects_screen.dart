@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/projects.dart';
 import '../data/projects_repository.dart';
+import '../widgets/apps_or_projects.dart';
 import '../widgets/details_sections.dart';
 import '../widgets/pick_button.dart';
 
@@ -52,13 +54,13 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
 
   Future<void> _refresh() {
     ref.invalidate(projectEnvironmentsProvider);
-    ref.invalidate(allResourcesProvider);
+    ref.invalidate(resourcesJsonProvider);
     return ref.refresh(projectsProvider.future);
   }
 
   List<_Entry> _entries(List<Project> projects) {
     final environments = ref.watch(projectEnvironmentsProvider).value;
-    final resources = ref.watch(allResourcesProvider).value;
+    final resources = ref.watch(resourceItemsProvider).value;
     final byEnvironment = <int?, List<ResourceItem>>{};
     for (final r in resources ?? const <ResourceItem>[]) {
       (byEnvironment[r.environmentId] ??= []).add(r);
@@ -94,6 +96,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     actions: [AppIconButton(LucideIcons.plus, label: 'New project', onPressed: _create)],
     onRefresh: _refresh,
     children: [
+      const AppsOrProjects(apps: false),
       AsyncView(
         value: ref.watch(projectsProvider),
         onRetry: () => ref.invalidate(projectsProvider),

@@ -17,7 +17,8 @@ void main() {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.home, size: const Size(390, 3000));
     expect(find.text('Test Coolify'), findsOneWidget);
-    expect(find.text('Needs attention'), findsOneWidget);
+    expect(find.textContaining('apps are running'), findsOneWidget);
+    expect(find.textContaining('need attention.'), findsOneWidget);
     expect(find.text('Server: not reachable'), findsOneWidget);
     expect(find.text('Application: unhealthy'), findsOneWidget);
     expect(find.text('Application: keeps crashing and restarting'), findsOneWidget);
@@ -26,7 +27,44 @@ void main() {
     expect(find.text('1 resource needs a security update now.'), findsOneWidget);
     expect(find.text('Online shop'), findsOneWidget);
     expect(find.text('Recent deployments'), findsOneWidget);
-    expect(find.text('All good'), findsNothing);
+    expect(find.text('Nothing needs your attention.'), findsNothing);
+  });
+
+  testApp('an app added to Home stays there, opens its menu when held, and can be taken off', (tester) async {
+    final mock = await startMock(tester);
+    final app = await openApp(tester, mock, Routes.apps, size: const Size(390, 3000));
+    expect(find.text('Online shop'), findsOneWidget);
+    await tester.longPress(find.text('storefront'));
+    await settle(tester);
+    await tapAndSettle(tester, find.text('Add to Home'));
+    app.read(routerProvider).go(Routes.home);
+    await settle(tester);
+    final section = find.widgetWithText(AppSection, 'Favourites');
+    expect(find.descendant(of: section, matching: find.text('storefront')), findsOneWidget);
+    await tester.longPress(find.descendant(of: section, matching: find.text('storefront')));
+    await settle(tester);
+    expect(find.text('Redeploy'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Take off Home'));
+    expect(section, findsNothing);
+  });
+
+  testApp('all apps are on one page, found by project too', (tester) async {
+    final mock = await startMock(tester);
+    await openApp(tester, mock, Routes.apps, size: const Size(390, 3000));
+    expect(find.text('storefront'), findsOneWidget);
+    expect(find.text('shop-postgres'), findsNothing);
+    await tester.enterText(find.byType(EditableText), 'online sh');
+    await settle(tester);
+    expect(find.text('storefront'), findsOneWidget);
+    expect(find.text('Internal tools'), findsNothing);
+    await tester.enterText(find.byType(EditableText), '');
+    await settle(tester);
+    await tapAndSettle(tester, find.byIcon(LucideIcons.listFilter));
+    await tapAndSettle(tester, find.text('Databases').last);
+    expect(find.text('shop-postgres'), findsOneWidget);
+    expect(find.text('storefront'), findsNothing);
+    await tapAndSettle(tester, find.text('Projects'));
+    expect(find.text('Empty project'), findsOneWidget);
   });
 
   testApp('home shows a running deployment and can cancel it', (tester) async {
@@ -45,7 +83,7 @@ void main() {
     final mock = await startMock(tester);
     await openApp(tester, mock, Routes.home, token: 'wrong');
     expect(find.text('Sign in again'), findsWidgets);
-    expect(find.text('All good'), findsNothing);
+    expect(find.textContaining('running'), findsNothing);
   });
 
   testApp('a server row shows live usage only when SSH is set up', (tester) async {

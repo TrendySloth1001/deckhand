@@ -5,12 +5,13 @@ import 'buttons.dart';
 
 /// A row in a list. Put several in an [AppRows] inside `AppSection(padded: false)`.
 class AppRow extends StatelessWidget {
-  const AppRow({super.key, required this.title, this.subtitle, this.leading, this.trailing, this.onTap, this.chevron});
+  const AppRow({super.key, required this.title, this.subtitle, this.leading, this.trailing, this.onTap, this.onLongPress, this.chevron});
   final String title;
   final Widget? subtitle;
   final Widget? leading;
   final Widget? trailing;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   /// Shown by default when the row can be tapped.
   final bool? chevron;
@@ -22,6 +23,7 @@ class AppRow extends StatelessWidget {
     final below = trailing != null && context.largeText && width < 600 && !_onlyIcons(trailing!);
     final row = InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),
         child: Padding(

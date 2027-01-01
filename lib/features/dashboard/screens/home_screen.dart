@@ -6,6 +6,7 @@ import '../../../core/auth/session.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/attention.dart';
 import '../data/deployment_history.dart';
 import '../data/deployments.dart';
@@ -26,7 +27,7 @@ class HomeScreen extends ConsumerWidget {
     ref.invalidate(runningDeploymentsProvider);
     ref.invalidate(deploymentHistoryProvider);
     ref.invalidate(homeServersProvider);
-    ref.invalidate(allResourcesProvider);
+    ref.invalidate(resourcesJsonProvider);
     try {
       await Future.wait([ref.read(homeServersProvider.future), ref.read(allResourcesProvider.future)]);
     } catch (_) {
@@ -48,6 +49,7 @@ class HomeScreen extends ConsumerWidget {
       onRefresh: () => _refresh(ref),
       children: [
         _Attention(onRetry: () => _refresh(ref)),
+        const _Favourites(),
         const _SecurityNote(),
         if (running.isNotEmpty)
           AppSection(
@@ -108,12 +110,34 @@ class _Attention extends ConsumerWidget {
     final (s, r) = both;
     final items = findAttention(servers: s, resources: r, recent: history.value?.everything.toList() ?? const []);
     final Widget body;
-    if (items.isNotEmpty) {
+    if (items.isEmpty && history.isLoading && !history.hasValue) {
+      // "All good" would be a guess until the deployments are known.
+      body = const SkeletonList(rows: 1);
+    } else if (s.isEmpty) {
+      return const SizedBox.shrink();
+    } else {
+      final apps = r.where((x) => x.kind != ResourceKind.database), up = apps.where((x) => x.status.running).length;
+      final worst = items.any((i) => i.tone == Tone.error) ? Tone.error : Tone.warning;
       body = AppSection(
-        title: 'Needs attention',
         padded: false,
         child: AppRows(
           children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: StatusLine(
+                tone: items.isEmpty ? Tone.success : worst,
+                title: apps.isEmpty
+                    ? 'No apps yet'
+                    : up == apps.length
+                    ? (up == 1 ? 'Your app is running' : 'All $up apps are running')
+                    : '$up of ${apps.length} apps are running',
+                text: items.isNotEmpty
+                    ? '${count(items.length, 'thing')} ${items.length == 1 ? 'needs' : 'need'} attention.'
+                    : history.hasError && !history.hasValue
+                    ? 'Recent deployments could not be checked.'
+                    : 'Nothing needs your attention.',
+              ),
+            ),
             for (final i in items)
               AppRow(
                 title: i.title,
@@ -122,20 +146,6 @@ class _Attention extends ConsumerWidget {
                 onTap: () => context.push(i.route),
               ),
           ],
-        ),
-      );
-    } else if (history.isLoading && !history.hasValue) {
-      // "All good" would be a guess until the deployments are known.
-      body = const SkeletonList(rows: 1);
-    } else if (s.isEmpty) {
-      return const SizedBox.shrink();
-    } else {
-      body = AppSection(
-        child: CalmNote(
-          title: 'All good',
-          text: history.hasError && !history.hasValue
-              ? 'No trouble with your servers and resources. Recent deployments could not be checked.'
-              : '${count(s.length, 'server')} and ${count(r.length, 'resource')}, nothing needs your attention.',
         ),
       );
     }
@@ -156,27 +166,57 @@ class _Attention extends ConsumerWidget {
   }
 }
 
-/// A quiet line with a green dot.
-class CalmNote extends StatelessWidget {
-  const CalmNote({super.key, required this.title, required this.text});
+/// How everything is, in one line.
+class StatusLine extends StatelessWidget {
+  const StatusLine({super.key, required this.tone, required this.title, required this.text});
+  final Tone tone;
   final String title, text;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      const StatusDot(Tone.success, size: 8),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: context.t.title),
-            Text(text, style: context.t.dim),
-          ],
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    child: Row(
+      children: [
+        StatusDot(tone, size: 10),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: context.t.page.copyWith(fontSize: 17)),
+              Text(text, style: context.t.dim),
+            ],
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
+}
+
+class _Favourites extends ConsumerWidget {
+  const _Favourites();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chosen = ref.watch(favouritesProvider);
+    final all = ref.watch(resourceItemsProvider).value;
+    if (chosen.isEmpty || all == null) return const SizedBox.shrink();
+    final byId = {for (final r in all) r.uuid: r};
+    // One that was deleted in Coolify is just left out.
+    final shown = [for (final f in chosen) ?byId[f]];
+    if (shown.isEmpty) return const SizedBox.shrink();
+    return AppSection(
+      title: 'Favourites',
+      subtitle: 'Hold one to deploy, restart or open its logs.',
+      padded: false,
+      child: AppRows(
+        children: [
+          for (final r in shown)
+            ResourceTile(r, key: ValueKey(r.uuid), onChanged: () => ref.invalidate(resourcesJsonProvider)),
+        ],
+      ),
+    );
+  }
 }
 
 class _SecurityNote extends ConsumerWidget {

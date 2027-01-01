@@ -16,6 +16,7 @@ export 'log_view.dart';
 export 'page.dart';
 export 'section.dart';
 export 'sheets.dart';
+export 'shortcuts.dart';
 export 'status.dart';
 export 'usage.dart';
 export 'usage_chart.dart';

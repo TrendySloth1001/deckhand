@@ -4,12 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/git_sources.dart';
 import '../data/new_resource.dart';
 import '../data/projects_repository.dart';
 import '../widgets/new_resource_fields.dart';
 import '../widgets/new_resource_steps.dart';
-import '../widgets/resource_tile.dart';
 
 /// Creates a resource step by step: what, where, from which source, and then a short form.
 class NewResourceScreen extends ConsumerStatefulWidget {
@@ -101,7 +101,7 @@ class _NewResourceScreenState extends ConsumerState<NewResourceScreen> {
     );
     if (!ok || !mounted) return;
     ref.invalidate(environmentProvider(_key));
-    ref.invalidate(allResourcesProvider);
+    ref.invalidate(resourcesJsonProvider);
     context.pushReplacement(type.kind.route(uuid!));
   }
 

@@ -8,11 +8,12 @@ Watch and control your own [Coolify](https://coolify.io) from your phone. Built 
 
 Deckhand is an unofficial project. It is not made by, or affiliated with, Coolify or coolLabs.
 
-![Home, an application, its logs, a database and a server, with made-up data](docs/screens/overview.png)
+![Home, all apps, an application, its logs and a server, with made-up data](docs/screens/overview.png)
 
 ## What it does
 
-- **Home:** what needs attention, running deployments, servers and recent activity
+- **Home:** whether everything runs, what needs attention, your favourite apps, servers and recent activity
+- **Apps:** every app of every project on one page. Hold one to deploy, restart or open its logs
 - **Deploy from GitHub:** pick a repository and branch, set a domain, and follow the deployment
 - **Projects, applications, databases and services:** deploy, start, stop, restart, roll back, edit settings, variables, storage, backups and scheduled tasks
 - **Deployments and logs,** live

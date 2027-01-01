@@ -5,6 +5,7 @@
     <!-- Tokens and keys must not end up in a cloud backup. -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Deckhand"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

@@ -1,12 +1,13 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
-import '../../shared_resource/shared_resource.dart';
-import '../data/projects.dart';
-import '../data/projects_repository.dart';
+import '../data/favourites.dart';
+import '../data/resource_item.dart';
+import '../resource_ref.dart';
 
 extension ResourceKindLook on ResourceKind {
   IconData get icon => switch (this) {
@@ -22,7 +23,7 @@ extension ResourceKindLook on ResourceKind {
   };
 }
 
-/// One resource in a list, with a menu to start, stop or restart it.
+/// One resource in a list. Its menu, also opened by holding the row, can deploy, restart or stop it.
 class ResourceTile extends ConsumerWidget {
   const ResourceTile(this.resource, {super.key, required this.onChanged});
   final ResourceItem resource;
@@ -39,6 +40,10 @@ class ResourceTile extends ConsumerWidget {
       leading: RowIcon(r.kind.icon),
       chevron: false,
       onTap: () => context.push(r.kind.route(r.uuid)),
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        _menu(context, ref);
+      },
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -104,6 +109,16 @@ class ResourceTile extends ConsumerWidget {
             danger: true,
           ),
         ],
+        SheetAction('Logs', LucideIcons.scrollText, () => context.push('${r.kind.route(r.uuid)}?tab=logs')),
+        if (ref.read(favouritesProvider).contains(r.uuid))
+          SheetAction('Take off Home', LucideIcons.starOff, () => ref.read(favouritesProvider.notifier).toggle(r.uuid))
+        else
+          SheetAction(
+            'Add to Home',
+            LucideIcons.star,
+            () => ref.read(favouritesProvider.notifier).toggle(r.uuid),
+            help: 'Shows it under Favourites.',
+          ),
       ],
     );
   }
@@ -116,7 +131,7 @@ class ResourceTile extends ConsumerWidget {
     String? ask,
     String? button,
   }) async {
-    final repository = ref.read(projectsRepositoryProvider);
+    final act = ref.read(resourceActionProvider);
     if (ask != null) {
       final sure = await confirmAction(
         context,
@@ -128,7 +143,7 @@ class ResourceTile extends ConsumerWidget {
       if (sure == null || !context.mounted) return;
     }
     String? skipped;
-    final ok = await runAction(context, () async => skipped = await repository.run(resource, action));
+    final ok = await runAction(context, () async => skipped = await act(resource, action));
     if (!ok || !context.mounted) return;
     toast(context, skipped ?? done, tone: skipped == null ? Tone.success : Tone.neutral);
     onChanged();

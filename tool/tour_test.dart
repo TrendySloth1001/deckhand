@@ -23,6 +23,7 @@ const _server = 'servermain00000000000000', _long = 'applong00000000000000000';
 final pages = <String>[
   Routes.home,
   Routes.search,
+  Routes.apps,
   Routes.projects,
   Routes.import,
   Routes.project('projectshop0000000000000'),

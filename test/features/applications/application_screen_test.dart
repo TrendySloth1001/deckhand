@@ -52,22 +52,45 @@ void main() {
     expect(find.descendant(of: menu, matching: find.text('Stop')), findsNothing);
   });
 
-  appTest('every tab opens', appPath('appstorefront'), (tester, t) async {
-    const tabs = {
-      'Deployments': 'History',
-      'Settings': 'Build & deploy',
-      'Previews': 'Preview #41',
-      'Servers': 'Primary, network',
-      'DNS': 'shop.example.com',
-      'Security': 'Vulnerabilities',
-    };
-    for (final tab in ['Environment', 'Storage', 'Tasks', 'Containers', 'Manage', 'Logs']) {
-      await t.tap(find.descendant(of: find.byType(AppTabs), matching: find.text(tab)));
-      expect(find.text("Couldn't load this"), findsNothing, reason: tab);
+  appTest('the details have no tabs, and every section opens on a page of its own', appPath('appstorefront'), (
+    tester,
+    t,
+  ) async {
+    expect(find.byType(AppTabs), findsNothing);
+    expect(find.text('Details'), findsOneWidget);
+    Future<void> check(String section, String text) async {
+      expect(find.text("Couldn't load this"), findsNothing, reason: section);
+      expect(find.textContaining(text), findsWidgets, reason: section);
+      await t.tap(find.byType(BackButton));
+      await settle(tester);
+      expect(find.byType(ShortcutBar), findsOneWidget, reason: section);
     }
-    for (final MapEntry(key: tab, value: text) in tabs.entries) {
-      await t.tap(find.descendant(of: find.byType(AppTabs), matching: find.text(tab)));
-      expect(find.textContaining(text), findsWidgets, reason: tab);
+
+    for (final (label, text) in [
+      ('Logs', 'storefront'),
+      ('Deploys', 'History'),
+      ('Variables', 'Environment variables'),
+      ('Settings', 'Build & deploy'),
+    ]) {
+      await t.tap(find.descendant(of: find.byType(ShortcutBar), matching: find.text(label)));
+      await settle(tester);
+      await check(label, text);
+    }
+    for (final (label, text) in [
+      ('Containers and usage', 'Containers'),
+      ('Storage', 'Storage'),
+      ('Scheduled tasks', 'Scheduled tasks'),
+      ('Previews', 'Preview #41'),
+      ('Servers', 'Primary, network'),
+      ('DNS', 'shop.example.com'),
+      ('Security', 'Vulnerabilities'),
+      ('Tags, move and delete', 'Delete'),
+    ]) {
+      await t.tap(find.descendant(of: find.byType(ShortcutBar), matching: find.text('More')));
+      await settle(tester);
+      await t.tap(find.descendant(of: find.byType(SheetBody), matching: find.text(label)));
+      await settle(tester);
+      await check(label, text);
     }
   });
 

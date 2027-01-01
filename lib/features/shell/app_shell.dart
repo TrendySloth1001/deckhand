@@ -10,8 +10,8 @@ import '../../core/router.dart';
 import '../../ui/ui.dart';
 
 const _tabs = [
-  (Routes.home, 'Home', LucideIcons.layoutDashboard),
-  (Routes.projects, 'Projects', LucideIcons.layers),
+  (Routes.home, 'Home', LucideIcons.house),
+  (Routes.apps, 'Apps', LucideIcons.layoutGrid),
   (Routes.servers, 'Servers', LucideIcons.server),
   (Routes.activity, 'Activity', LucideIcons.rocket),
   (Routes.more, 'More', LucideIcons.settings),
@@ -22,7 +22,7 @@ int _tabFor(String location) {
     if (i > 0 && (location == t.$1 || location.startsWith('${t.$1}/'))) return i;
   }
   if (location.startsWith('/deployments')) return 3;
-  if (RegExp('^/(applications|databases|services)/').hasMatch(location)) return 1;
+  if (RegExp(r'^/(projects|import|applications|databases|services)(/|$)').hasMatch(location)) return 1;
   // Pages that the More tab lists, whatever they start with.
   if (RegExp(r'^/(audit|vulnerabilities|terminal)(/|$)').hasMatch(location)) return 4;
   return 0;
@@ -94,7 +94,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       );
     }
 
-    final atTab = _tabs.any((t) => t.$1 == location);
+    // Projects is the other half of the Apps tab.
+    final atTab = location == Routes.projects || _tabs.any((t) => t.$1 == location);
     final media = MediaQuery.of(context);
     // The bar lies over the page, so the page is told to keep this much free at its end.
     final edge = math.max(12.0, media.padding.bottom * 0.75), taken = FloatingBar.height + edge;

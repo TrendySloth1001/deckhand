@@ -10,7 +10,6 @@ import '../data/projects.dart';
 import '../data/projects_repository.dart';
 import '../widgets/details_sections.dart';
 import '../widgets/pick_button.dart';
-import '../widgets/resource_tile.dart';
 import 'project_screen.dart';
 
 /// An environment: its resources by kind, and its settings on a second tab.
@@ -35,7 +34,7 @@ class _EnvironmentScreenState extends ConsumerState<EnvironmentScreen> {
 
   void _reload() {
     ref.invalidate(environmentProvider(_key));
-    ref.invalidate(allResourcesProvider);
+    ref.invalidate(resourcesJsonProvider);
   }
 
   @override

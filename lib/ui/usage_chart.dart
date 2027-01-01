@@ -210,3 +210,52 @@ class ChartBlock extends StatelessWidget {
     ],
   );
 }
+
+/// A tiny line from 0 to 100% without a scale, for a row in a list. The figure beside it says the same in words.
+class Sparkline extends StatelessWidget {
+  const Sparkline(this.values, {super.key, this.height = 22});
+  final List<double?> values;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      height: height,
+      width: double.infinity,
+      child: CustomPaint(painter: _SparkPainter(values, context.c.accentText)),
+    ),
+  );
+}
+
+class _SparkPainter extends CustomPainter {
+  const _SparkPainter(this.values, this.color);
+  final List<double?> values;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) return;
+    final path = Path(), step = size.width / (values.length - 1);
+    var drawing = false;
+    for (final (i, v) in values.indexed) {
+      if (v == null) {
+        drawing = false;
+        continue;
+      }
+      final at = Offset(i * step, 1 + (size.height - 2) * (1 - v.clamp(0, 100) / 100));
+      drawing ? path.lineTo(at.dx, at.dy) : path.moveTo(at.dx, at.dy);
+      drawing = true;
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SparkPainter old) => old.values != values || old.color != color;
+}

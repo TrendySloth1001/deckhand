@@ -25,6 +25,9 @@ abstract final class Routes {
   static const addConnection = '/more/add-connection';
   static const search = '/search', audit = '/audit', terminal = '/terminal', vulnerabilities = '/vulnerabilities';
 
+  /// Every app of every project on one page.
+  static const apps = '/apps';
+
   /// From a GitHub repository to a deployment.
   static const import = '/import';
 

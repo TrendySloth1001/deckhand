@@ -18,11 +18,6 @@ class ProjectsRepository {
     for (final j in await _api.getList('/projects/$uuid/environments')) ProjectEnvironment.fromJson(j),
   ];
 
-  /// Every resource of the team, in one request.
-  Future<List<ResourceItem>> resources() async => [
-    for (final j in await _api.getList('/resources')) ResourceItem.fromJson(j, j.str('type') ?? 'application'),
-  ];
-
   Future<EnvironmentDetails> environment(String project, String nameOrUuid) async {
     final [answer, databases] = await Future.wait<Object>([
       _api.getObject('/projects/$project/${Uri.encodeComponent(nameOrUuid)}'),
@@ -64,21 +59,7 @@ class ProjectsRepository {
   Future<void> updateEnvironment(String project, String uuid, Map<String, Object?> values) =>
       _api.patch('/projects/$project/environments/$uuid', body: values);
   Future<void> deleteEnvironment(String project, String uuid) => _api.delete('/projects/$project/environments/$uuid');
-
-  /// Coolify's own words when it did nothing, for example because a deployment is already queued.
-  Future<String?> run(ResourceItem resource, ResourceAction action) async {
-    final answer = await _api.post('/${resource.kind.path}/${resource.uuid}/${action.name}');
-    final skipped =
-        resource.kind == ResourceKind.application &&
-        action != ResourceAction.stop &&
-        answer is Map &&
-        answer['deployment_uuid'] == null;
-    return skipped ? answer['message'] as String? : null;
-  }
 }
-
-/// The names are the last part of the API address.
-enum ResourceAction { start, restart, stop }
 
 /// The uuid in the answer to a create request.
 String createdUuid(Object? answer) {
@@ -116,11 +97,6 @@ final projectEnvironmentsProvider = FutureProvider.autoDispose<Map<String, List<
     ]);
   }
   return found;
-});
-
-final allResourcesProvider = FutureProvider.autoDispose((ref) {
-  ref.refreshEvery(const Duration(seconds: 15));
-  return ref.watch(projectsRepositoryProvider).resources();
 });
 
 typedef EnvironmentKey = ({String project, String environment});

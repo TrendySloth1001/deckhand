@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/format/format.dart';
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/overview.dart';
 import '../data/search.dart';
 import '../widgets/status_row.dart';
@@ -23,7 +24,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void _retry() {
     ref.invalidate(allProjectsProvider);
     ref.invalidate(homeServersProvider);
-    ref.invalidate(allResourcesProvider);
+    ref.invalidate(resourcesJsonProvider);
     ref.invalidate(allTagsProvider);
   }
 

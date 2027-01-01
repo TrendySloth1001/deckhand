@@ -8,9 +8,11 @@ import 'package:deckhand/core/ssh/phone_key.dart';
 import 'package:deckhand/core/ssh/ssh.dart';
 import 'package:deckhand/core/ssh/ssh_connector.dart';
 import 'package:deckhand/core/ssh/ssh_setup.dart';
+import 'package:deckhand/core/storage/prefs.dart';
 import 'package:deckhand/core/storage/secure_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Storage that fails as long as it is told to, as a phone's sometimes does.
 class ShakyStore extends MemorySecureStore {
@@ -45,7 +47,9 @@ void main() {
       r.response.close();
     });
     store = ShakyStore();
-    app = ProviderContainer(retry: (_, _) => null, overrides: [secureStoreProvider.overrideWithValue(store)]);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    app = ProviderContainer(retry: (_, _) => null, overrides: [secureStoreProvider.overrideWithValue(store), prefsProvider.overrideWithValue(prefs)]);
     addTearDown(app.dispose);
   });
 

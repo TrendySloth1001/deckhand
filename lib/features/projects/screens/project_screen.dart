@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/projects.dart';
 import '../data/projects_repository.dart';
 import '../widgets/details_sections.dart';
@@ -46,7 +47,7 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(projectProvider(widget.uuid));
-    final resources = ref.watch(allResourcesProvider).value;
+    final resources = ref.watch(resourceItemsProvider).value;
     return AppPage(
       title: value.value?.name ?? 'Project',
       actions: [
@@ -58,7 +59,7 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
         onSelect: (t) => setState(() => _tab = t),
       ),
       onRefresh: () {
-        ref.invalidate(allResourcesProvider);
+        ref.invalidate(resourcesJsonProvider);
         return ref.refresh(projectProvider(widget.uuid).future);
       },
       children: [

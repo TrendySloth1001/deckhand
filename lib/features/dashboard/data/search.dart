@@ -137,6 +137,7 @@ final appPages = <SearchHit>[
     icon: LucideIcons.folderGit2,
     more: 'import repository git new application',
   ),
+  const SearchHit(title: 'All apps', route: Routes.apps, icon: LucideIcons.layoutGrid, more: 'applications services'),
   const SearchHit(title: 'Projects', route: Routes.projects, icon: LucideIcons.layers),
   const SearchHit(title: 'Servers', route: Routes.servers, icon: LucideIcons.server),
   const SearchHit(title: 'Activity', route: Routes.activity, icon: LucideIcons.rocket, more: 'deployments history'),
@@ -174,4 +175,4 @@ final appPages = <SearchHit>[
 
 /// The bottom tabs are switched to; everything else opens on top, so Back returns to the search.
 bool isMainTab(String route) =>
-    const {Routes.home, Routes.projects, Routes.servers, Routes.activity, Routes.more}.contains(route);
+    const {Routes.home, Routes.apps, Routes.projects, Routes.servers, Routes.activity, Routes.more}.contains(route);

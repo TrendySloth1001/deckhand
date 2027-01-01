@@ -11,6 +11,7 @@ import '../device/temp_files.dart';
 import '../ssh/old_keys.dart';
 import '../ssh/phone_key.dart';
 import '../ssh/ssh_setup.dart';
+import '../storage/prefs.dart';
 import '../storage/secure_store.dart';
 
 /// One Coolify this phone is signed in to.
@@ -214,6 +215,7 @@ class SessionController extends AsyncNotifier<Session> {
     await _save(Session(connections: left, activeId: s.active?.id == id ? left.firstOrNull?.id : s.active?.id));
     // Addresses and fingerprints saved for its servers go too.
     await _store.deleteAll('${SshSetupController.storagePrefix}$id.');
+    await ref.read(prefsProvider).remove('favourites.$id');
     // Nothing needs the key any more, and without its private half it opens nothing.
     if (left.isEmpty) {
       await ref.read(phoneKeysProvider).forget();

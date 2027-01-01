@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router.dart';
 import '../../../ui/ui.dart';
 import '../../shared_resource/shared_resource.dart';
 import '../data/application.dart';
@@ -18,6 +20,7 @@ import 'security_tab.dart';
 import 'servers_tab.dart';
 import 'settings/settings_index.dart';
 
+/// An application's details. With a [tab], one of its sections on a page of its own.
 class ApplicationScreen extends ConsumerStatefulWidget {
   const ApplicationScreen(this.uuid, {super.key, this.tab});
   final String uuid;
@@ -28,20 +31,7 @@ class ApplicationScreen extends ConsumerStatefulWidget {
 }
 
 class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
-  late String _tab = widget.tab ?? 'overview';
-
-  @override
-  void didUpdateWidget(ApplicationScreen old) {
-    super.didUpdateWidget(old);
-    if (widget.tab != old.tab) _tab = widget.tab ?? 'overview';
-  }
-
-  void _select(String tab) {
-    // All tabs share one scrolling page, so a new tab would otherwise open halfway down.
-    final scroll = PrimaryScrollController.maybeOf(context);
-    if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
-    setState(() => _tab = tab);
-  }
+  void _open(String section) => context.push(Routes.application(widget.uuid, tab: section));
 
   Future<void> _refresh() async {
     ref.invalidate(appDeploymentsProvider);
@@ -58,21 +48,37 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
     }
   }
 
-  static List<AppTab> _tabs(AppInfo app) => [
-    const AppTab('overview', 'Overview'),
-    const AppTab('deployments', 'Deployments'),
-    const AppTab('logs', 'Logs'),
-    const AppTab('environment', 'Environment'),
-    const AppTab('settings', 'Settings'),
-    const AppTab('storage', 'Storage'),
-    const AppTab('tasks', 'Tasks'),
-    if (app.hasPreviews) const AppTab('previews', 'Previews'),
-    const AppTab('containers', 'Containers'),
-    const AppTab('servers', 'Servers'),
-    const AppTab('dns', 'DNS'),
-    const AppTab('security', 'Security'),
-    const AppTab('manage', 'Manage'),
+  /// The first four have a button of their own, and the rest are in a menu.
+  static List<(String, String, IconData)> _sections(AppInfo app) => [
+    ('logs', 'Logs', LucideIcons.scrollText),
+    ('deployments', 'Deploys', LucideIcons.rocket),
+    ('environment', 'Variables', LucideIcons.braces),
+    ('settings', 'Settings', LucideIcons.slidersHorizontal),
+    ('containers', 'Containers and usage', LucideIcons.activity),
+    ('storage', 'Storage', LucideIcons.hardDrive),
+    ('tasks', 'Scheduled tasks', LucideIcons.clock),
+    if (app.hasPreviews) ('previews', 'Previews', LucideIcons.gitPullRequest),
+    ('servers', 'Servers', LucideIcons.server),
+    ('dns', 'DNS', LucideIcons.globe),
+    ('security', 'Security', LucideIcons.shieldCheck),
+    ('manage', 'Tags, move and delete', LucideIcons.wrench),
   ];
+
+  Widget _shortcuts(AppInfo app) {
+    final all = _sections(app);
+    return ShortcutBar([
+      for (final (id, label, icon) in all.take(4)) Shortcut(label, icon, () => _open(id)),
+      Shortcut(
+        'More',
+        LucideIcons.ellipsis,
+        () => showActions(
+          context,
+          title: app.name,
+          actions: [for (final (id, label, icon) in all.skip(4)) SheetAction(label, icon, () => _open(id))],
+        ),
+      ),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,14 +113,13 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
     final placed = placeValue == null || placeValue.hasValue || placeValue.hasError;
     final located = placed && (serversValue.hasValue || serversValue.hasError);
 
-    final tabs = _tabs(app);
-    final tab = tabs.any((t) => t.id == _tab) ? _tab : 'overview';
+    final section = _sections(app).where((s) => s.$1 == widget.tab).firstOrNull;
+    final tab = section?.$1;
     final actions = AppActions(context, ref, app);
     final notice = RedeployNotice.needed(ref, app.uuid);
 
     final body = tab == 'logs' ? RuntimeLogsView(resource) : null;
     final content = switch (tab) {
-      'overview' => [OverviewTab(app, place: place, onTab: _select)],
       'deployments' => [DeploymentsTab(app)],
       'environment' => [EnvVarsSection(resource)],
       'settings' => [SettingsIndex(app)],
@@ -129,15 +134,19 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
         located
             ? [TagsSection(resource), ResourceOperationsSection(resource), DangerSection(resource)]
             : [const SkeletonList()],
-      _ => const <Widget>[],
+      _ => [_shortcuts(app), OverviewTab(app, place: place, onTab: _open)],
     };
 
     return AppPage(
-      title: app.name,
-      subtitle: _Subtitle(app, place),
-      actions: [AppIconButton(LucideIcons.ellipsisVertical, label: 'More actions', onPressed: actions.menu)],
-      tabs: AppTabs(tabs: tabs, selected: tab, onSelect: _select),
-      bottomBar: actions.bar(),
+      title: section == null ? app.name : _titles[tab] ?? section.$2,
+      subtitle: section == null ? _Subtitle(app, place) : Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      actions: [
+        if (section == null) ...[
+          FavouriteButton(app.uuid),
+          AppIconButton(LucideIcons.ellipsisVertical, label: 'More actions', onPressed: actions.menu),
+        ],
+      ],
+      bottomBar: section == null || tab == 'deployments' ? actions.bar() : null,
       onRefresh: _refresh,
       body: body,
       notices: [
@@ -153,6 +162,14 @@ class _ApplicationScreenState extends ConsumerState<ApplicationScreen> {
     );
   }
 }
+
+/// Full names, for the top of a page.
+const _titles = {
+  'deployments': 'Deployments',
+  'environment': 'Environment variables',
+  'containers': 'Containers',
+  'manage': 'Manage',
+};
 
 /// Status, then the project and environment. When there is little room the project is cut first,
 /// because production or staging is what you need to see before you deploy or stop.

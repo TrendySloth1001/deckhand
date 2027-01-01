@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/git_sources.dart';
 import '../data/new_resource.dart';
 import '../data/projects.dart';
@@ -139,8 +140,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     ref
       ..invalidate(projectsProvider)
       ..invalidate(projectEnvironmentsProvider)
-      ..invalidate(allResourcesProvider);
-    if (ok) context.pushReplacement(Routes.application(uuid!, tab: deploys ? 'deployments' : null));
+      ..invalidate(resourcesJsonProvider);
+    if (!ok) return;
+    // Back from the deployments leads to the app itself.
+    final router = GoRouter.of(context)..pushReplacement(Routes.application(uuid!));
+    if (deploys) router.push(Routes.application(uuid!, tab: 'deployments'));
   }
 
   @override
