@@ -1,3 +1,53 @@
-# deckhand
+<img src="docs/icon.png" width="72" alt="">
 
-A new Flutter project.
+# Deckhand
+
+Watch and control your own [Coolify](https://coolify.io) from your phone. Built with Flutter for iPhone and Android, phones and tablets.
+
+> **Not ready for real servers yet.** This is source code under development. It hasn't had an independent security review, and it has only been tested against a pretend Coolify. Don't connect it to a server you care about.
+
+Deckhand is an unofficial project. It is not made by, or affiliated with, Coolify or coolLabs.
+
+## What it does
+
+- **Home:** what needs attention, running deployments, servers and recent activity
+- **Projects, applications, databases and services:** deploy, start, stop, restart, roll back, edit settings, variables, storage, backups and scheduled tasks
+- **Deployments and logs,** live
+- **Servers:** proxy, cleanup, security, destinations, and live processor, memory and disk use
+- **Terminal** on a server or inside a container
+- **Keys, notifications, storages, sources, tags and team**
+- **Ten colours** in light, dark and black, or your own colour
+
+Settings always open as plain details. Editing happens behind an Edit button.
+
+## How it connects
+
+- **API token.** Deckhand talks straight to your Coolify with a token you create there. There is no Deckhand server in between, and no tracking.
+- **SSH, for the terminal and live usage.** Coolify's API offers neither. The phone makes its own key, and you allow it on your server if you want these features.
+- Tokens and keys are kept in the phone's Keychain or Keystore. The app opens with a fingerprint, face or PIN.
+
+Some things are only possible on Coolify's website, such as creating API tokens, sign-in providers, and updating Coolify itself.
+
+## Try it without a Coolify
+
+You need Flutter 3.38 or newer.
+
+```
+flutter pub get
+dart run tool/mock/server.dart
+flutter run --dart-define=DECKHAND_NO_LOCK=true
+```
+
+Connect to `http://127.0.0.1:8799` with the token `1|mock-root`. On an Android emulator use `http://10.0.2.2:8799`. All the data is made up. Plain http and skipping the lock only work in debug builds.
+
+If the iPhone simulator build fails over processor types, use `tool/run_ios.sh <simulator id>`.
+
+## Working on it
+
+- [The plan and the rules every screen follows](docs/PLAN.md)
+- [How the code is put together](docs/CONTRIBUTING.md)
+- [Security](SECURITY.md)
+
+## Licence
+
+[Apache 2.0](LICENSE). The look follows Coolify, which is also Apache 2.0. The Geist fonts are under the [SIL Open Font License](assets/fonts/OFL.txt).

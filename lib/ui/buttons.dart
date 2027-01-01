@@ -60,6 +60,7 @@ class _AppButtonState extends State<AppButton> {
       ],
     );
     return Semantics(
+      container: true,
       button: true,
       enabled: on,
       child: Opacity(

@@ -34,7 +34,7 @@ class AppSection extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Semantics(header: true, child: Text(title!, style: context.t.section)),
+                        Semantics(container: true, header: true, child: Text(title!, style: context.t.section)),
                         if (subtitle != null) Text(subtitle!, style: context.t.caption),
                       ]),
                     ),
@@ -47,7 +47,7 @@ class AppSection extends StatelessWidget {
             decoration: BoxDecoration(color: c.well, border: Border.all(color: c.wellBorder), borderRadius: BorderRadius.circular(Gap.radiusCard - 2)),
             clipBehavior: Clip.antiAlias,
             padding: padded ? const EdgeInsets.all(12) : EdgeInsets.zero,
-            child: child,
+            child: Semantics(container: true, explicitChildNodes: false, child: child),
           ),
         ],
       ),
@@ -88,7 +88,7 @@ class SectionHeading extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Semantics(header: true, child: Text(title, style: context.t.title)),
+              Semantics(container: true, header: true, child: Text(title, style: context.t.title)),
               if (subtitle != null) Text(subtitle!, style: context.t.caption),
             ]),
           ),

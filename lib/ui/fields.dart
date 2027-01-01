@@ -65,8 +65,9 @@ class _AppTextFieldState extends State<AppTextField> {
     OutlineInputBorder border(Color color, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(Gap.radiusControl), borderSide: BorderSide(color: color, width: w));
     final plain = widget.code || widget.secret || widget.keyboard == TextInputType.url;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      if (widget.label != null) Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(widget.label!, style: context.t.dim.copyWith(fontWeight: FontWeight.w500))),
+      if (widget.label != null) Padding(padding: const EdgeInsets.only(bottom: 5), child: ExcludeSemantics(child: Text(widget.label!, style: context.t.dim.copyWith(fontWeight: FontWeight.w500)))),
       Semantics(
+        container: true,
         label: widget.label,
         child: TextField(
           controller: _c,
@@ -234,7 +235,7 @@ class AppSelect<T> extends StatelessWidget {
     final c = context.c;
     final now = options.where((o) => o.value == value).firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      if (label != null) Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(label!, style: context.t.dim.copyWith(fontWeight: FontWeight.w500))),
+      if (label != null) Padding(padding: const EdgeInsets.only(bottom: 5), child: ExcludeSemantics(child: Text(label!, style: context.t.dim.copyWith(fontWeight: FontWeight.w500)))),
       Semantics(
         button: true,
         label: label,
