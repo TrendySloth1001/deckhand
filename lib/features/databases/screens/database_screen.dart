@@ -142,7 +142,6 @@ class _Actions extends ConsumerWidget {
       buttons: [
         AppButton(
           'Restart',
-          icon: LucideIcons.rotateCw,
           expand: true,
           onPressed: () async {
             final ok = await confirmAction(
@@ -157,7 +156,7 @@ class _Actions extends ConsumerWidget {
         ),
         AppButton(
           'Stop',
-          icon: LucideIcons.square,
+          kind: ButtonKind.danger,
           expand: true,
           onPressed: () async {
             final ok = await confirmAction(

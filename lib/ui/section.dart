@@ -30,17 +30,19 @@ class AppSection extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 38),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 2, 2, 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Semantics(container: true, header: true, child: Text(title!, style: context.t.section)),
-                        if (subtitle != null) Text(subtitle!, style: context.t.caption),
-                      ]),
-                    ),
-                    if (actions.isNotEmpty) ...[const SizedBox(width: 8), Flexible(flex: 0, child: Wrap(spacing: 6, children: actions))],
-                  ],
-                ),
+                child: LayoutBuilder(builder: (context, size) {
+                  final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Semantics(container: true, header: true, child: Text(title!, style: context.t.section)),
+                    if (subtitle != null) Text(subtitle!, style: context.t.caption),
+                  ]);
+                  if (actions.isEmpty) return Align(alignment: Alignment.centerLeft, child: heading);
+                  final buttons = Wrap(spacing: 6, children: actions);
+                  // With large text the buttons would leave no room for the words.
+                  if (size.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 220) {
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading, buttons]);
+                  }
+                  return Row(children: [Expanded(child: heading), const SizedBox(width: 8), buttons]);
+                }),
               ),
             ),
           Container(

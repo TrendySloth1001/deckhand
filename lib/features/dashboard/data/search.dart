@@ -145,7 +145,7 @@ final appPages = <SearchHit>[
   for (final (section, title, icon, more) in const [
     ('destinations', 'Destinations', LucideIcons.network, 'docker networks'),
     ('sources', 'Sources', LucideIcons.gitBranch, 'git github gitlab gitea'),
-    ('storages', 'Storages', LucideIcons.hardDrive, 's3 backups bucket'),
+    ('storages', 'Backup storage', LucideIcons.hardDrive, 's3 backups bucket'),
     ('shared-variables', 'Shared variables', LucideIcons.braces, 'environment env'),
     ('private-keys', 'Private keys', LucideIcons.keyRound, 'ssh security'),
     ('cloud-tokens', 'Cloud tokens', LucideIcons.cloud, 'hetzner provider'),

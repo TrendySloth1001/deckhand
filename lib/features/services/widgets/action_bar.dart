@@ -93,8 +93,8 @@ class ServiceActionBar extends ConsumerWidget {
       title: service.name,
       buttons: up
           ? [
-              AppButton('Restart', icon: LucideIcons.rotateCw, onPressed: restart),
-              AppButton('Stop', icon: LucideIcons.circleStop, onPressed: stop),
+              AppButton('Restart', onPressed: restart),
+              AppButton('Stop', kind: ButtonKind.danger, onPressed: stop),
             ]
           : [AppButton('Start', icon: LucideIcons.play, kind: ButtonKind.primary, onPressed: start)],
       more: [
@@ -148,7 +148,7 @@ class PartActionBar extends ConsumerWidget {
               ),
               AppButton(
                 'Stop',
-                icon: LucideIcons.circleStop,
+                kind: ButtonKind.danger,
                 onPressed: () => ask(
                   'Stop ${part.name}?',
                   'Only this part stops. Other parts may need it to work.',

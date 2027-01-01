@@ -1,0 +1,156 @@
+/// Draws every page of the app, with made-up data, into build/tour/, one folder per look. Run it with:
+///   flutter test tool/tour_test.dart
+/// Any overflow or error while drawing fails it.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:deckhand/core/router.dart';
+import 'package:deckhand/core/theme/app_colors.dart';
+import 'package:deckhand/core/theme/theme_controller.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../test/support/app.dart';
+import 'mock/mock_coolify.dart';
+
+const _app = 'appstorefront00000000000', _pg = 'dbshoppostgres0000000000', _svc = 'servicewiki0000000000000';
+const _server = 'servermain00000000000000', _long = 'applong00000000000000000';
+
+final pages = <String>[
+  Routes.home,
+  Routes.search,
+  Routes.projects,
+  Routes.project('projectshop0000000000000'),
+  Routes.project('projectempty000000000000'),
+  Routes.environment('projectshop0000000000000', 'production'),
+  Routes.newResource('projectshop0000000000000', 'production'),
+  for (final t in [
+    'overview',
+    'deployments',
+    'logs',
+    'environment',
+    'domains',
+    'storage',
+    'tasks',
+    'previews',
+    'settings',
+    'manage',
+  ])
+    Routes.application(_app, tab: t),
+  Routes.application(_long),
+  for (final t in ['overview', 'logs', 'environment', 'backups', 'restore', 'storage', 'settings', 'manage'])
+    Routes.database(_pg, tab: t),
+  for (final t in ['overview', 'logs', 'environment', 'compose', 'storage', 'tasks', 'settings', 'manage'])
+    Routes.service(_svc, tab: t),
+  Routes.servers,
+  for (final t in [
+    'overview',
+    'resources',
+    'proxy',
+    'cleanup',
+    'sentinel',
+    'drains',
+    'registries',
+    'tunnel',
+    'destinations',
+    'security',
+    'settings',
+    'manage',
+  ])
+    Routes.server(_server, tab: t),
+  Routes.server('serveredge00000000000000'),
+  Routes.activity,
+  Routes.audit,
+  Routes.vulnerabilities,
+  Routes.terminal,
+  '/terminal/$_server/setup',
+  Routes.more,
+  for (final s in [
+    'appearance',
+    'connections',
+    'add-connection',
+    'notifications',
+    'team',
+    'email',
+    'instance',
+    'about',
+    'storages',
+    'sources',
+    'shared-variables',
+    'tags',
+    'integration-tokens',
+    'secret-managers',
+    'dns',
+    'private-keys',
+    'cloud-tokens',
+    'cloud-init',
+    'destinations',
+  ])
+    Routes.settings(s),
+];
+
+void main() {
+  final variants = <String, ({Size size, double text, Brightness b, ThemeChoice theme})>{
+    'light': (size: const Size(390, 1100), text: 1, b: Brightness.light, theme: const ThemeChoice()),
+    'dark': (
+      size: const Size(390, 1100),
+      text: 1,
+      b: Brightness.dark,
+      theme: const ThemeChoice(accentId: 'amber', surface: SurfaceStyle.tinted),
+    ),
+    'black': (
+      size: const Size(390, 1100),
+      text: 1,
+      b: Brightness.dark,
+      theme: const ThemeChoice(accentId: 'blue', surface: SurfaceStyle.black),
+    ),
+    'large-text': (
+      size: const Size(320, 1100),
+      text: 2,
+      b: Brightness.light,
+      theme: const ThemeChoice(accentId: 'teal'),
+    ),
+    'tablet': (size: const Size(1100, 800), text: 1, b: Brightness.light, theme: const ThemeChoice(accentId: 'rose')),
+  };
+  final only = Platform.environment['TOUR'];
+  for (final MapEntry(key: name, value: v) in variants.entries) {
+    if (only != null && only != name) continue;
+    testApp(name, (tester) async {
+      await tester.runAsync(_icons);
+      final mock = (await tester.runAsync(() => MockCoolify.start(speed: 50)))!;
+      addTearDown(() => tester.runAsync(mock.stop));
+      final app = await openApp(tester, mock, Routes.home, size: v.size, textScale: v.text, brightness: v.b);
+      app.read(themeProvider.notifier).set(v.theme);
+      final out = Directory('build/tour/$name')..createSync(recursive: true);
+      for (final (i, page) in pages.indexed) {
+        app.read(routerProvider).go(page);
+        await settle(tester, rounds: 14);
+        final view = tester.binding.renderViews.first;
+        await tester.runAsync(() async {
+          // ignore: invalid_use_of_protected_member
+          final image = await (view.layer! as OffsetLayer).toImage(Offset.zero & v.size);
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          final file = page.replaceAll(RegExp('[^a-zA-Z0-9]+'), '-').replaceAll(RegExp(r'0{3,}'), '');
+          File('${out.path}/${i.toString().padLeft(2, '0')}$file.png').writeAsBytesSync(png!.buffer.asUint8List());
+        });
+        final problem = tester.takeException();
+        if (problem != null) fail('$name $page: $problem');
+      }
+    });
+  }
+}
+
+Future<void> _icons() async {
+  final fonts = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+  for (final f in fonts.cast<Map<String, dynamic>>()) {
+    final l = FontLoader(f['family'] as String);
+    for (final file in (f['fonts'] as List).cast<Map<String, dynamic>>()) {
+      l.addFont(rootBundle.load(file['asset'] as String));
+    }
+    await l.load();
+  }
+}

@@ -13,7 +13,7 @@ void main() {
     await open(tester, mock, Routes.settings('storages'));
     expect(find.text('Example backups'), findsOneWidget);
     expect(find.text('Not usable'), findsOneWidget);
-    await tap(tester, button('Add'));
+    await tap(tester, find.byTooltip('Add storage'));
     await tap(tester, find.text('S3'));
     await type(tester, 'Name', 'Second copy');
     await type(tester, 'Endpoint', 'ftp://wrong');
@@ -33,7 +33,7 @@ void main() {
   appTest('an SFTP storage logs in with a private key that is not for Git', (tester) async {
     final mock = await startMock(tester);
     await open(tester, mock, Routes.settings('storages'));
-    await tap(tester, button('Add'));
+    await tap(tester, find.byTooltip('Add storage'));
     await tap(tester, find.text('SFTP'));
     await type(tester, 'Name', 'Box');
     await type(tester, 'Address', 'sftp://backup.example.com:23/home');
@@ -83,7 +83,7 @@ void main() {
     appTest('storages draw at ${shape.$1.width.toInt()} wide, text ${shape.$2}, ${shape.$3.name}', (tester) async {
       final mock = await startMock(tester);
       await open(tester, mock, Routes.settings('storages'), shape: shape);
-      await tap(tester, button('Add'));
+      await tap(tester, find.byTooltip('Add storage'));
       await tap(tester, find.text('SFTP'));
       await tap(tester, button('Cancel'));
       await open(tester, mock, DatabaseRoutes.storage(_backups), shape: shape);
