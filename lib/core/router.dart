@@ -70,7 +70,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
       ShellRoute(
-        builder: (_, state, child) => AppShell(location: state.matchedLocation, child: child),
+        // The page on top, which is not where the shell's own state points after a push.
+        builder: (context, _, child) => AppShell(location: GoRouter.of(context).state.matchedLocation, child: child),
         routes: [
           ...dashboardRoutes,
           ...projectRoutes,

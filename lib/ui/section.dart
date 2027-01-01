@@ -70,7 +70,7 @@ class AppCard extends StatelessWidget {
       color: selected ? c.accentTint : c.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gap.radiusCard), side: BorderSide(color: selected ? c.accentText : c.cardBorder)),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      child: Semantics(container: true, button: onTap == null ? null : true, child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child))),
     );
   }
 }

@@ -46,6 +46,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder
   if (MediaQuery.sizeOf(context).width >= 720) {
     return showDialog<T>(
       context: context,
+      useRootNavigator: true,
       barrierDismissible: dismissible,
       builder: (ctx) => Dialog(
         backgroundColor: c.raised,
@@ -58,6 +59,8 @@ Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder
   }
   return showModalBottomSheet<T>(
     context: context,
+    // Above the bottom bar too, so a tap on a tab can't throw away a half-filled form.
+    useRootNavigator: true,
     isScrollControlled: true,
     isDismissible: dismissible,
     enableDrag: dismissible,

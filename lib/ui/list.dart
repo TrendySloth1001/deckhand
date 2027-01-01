@@ -19,7 +19,7 @@ class AppRow extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     // With large letters there is no room beside the title, so the trailing part moves under it.
     final below = trailing != null && MediaQuery.textScalerOf(context).scale(14) / 14 > 1.4 && width < 600;
-    return InkWell(
+    final row = InkWell(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),
@@ -43,6 +43,7 @@ class AppRow extends StatelessWidget {
         ),
       ),
     );
+    return Semantics(container: true, button: onTap == null ? null : true, child: row);
   }
 }
 

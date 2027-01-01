@@ -41,7 +41,7 @@ class EditableSection extends StatelessWidget {
   final Widget? footer;
 
   Future<void> _edit(BuildContext context) async {
-    final ok = await showFormSheet(context, title: 'Edit ${title.toLowerCase()}', fields: fields, initial: values, onSave: onSave!);
+    final ok = await showFormSheet(context, title: 'Edit ${inSentence(title)}', fields: fields, initial: values, onSave: onSave!);
     if (ok && context.mounted) toast(context, savedText, tone: Tone.success);
   }
 
@@ -52,7 +52,10 @@ class EditableSection extends StatelessWidget {
         padded: false,
         actions: [
           ...extraActions,
-          if (onSave != null && fields.any((f) => f.editable)) AppButton('Edit', icon: LucideIcons.pencil, onPressed: () => _edit(context)),
+          if (onSave != null && fields.any((f) => f.editable)) AppButton('Edit', icon: LucideIcons.pencil, onPressed: () {
+            _edit(context);
+            return null;
+          }),
         ],
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           AppRows(children: [
@@ -63,6 +66,12 @@ class EditableSection extends StatelessWidget {
         ]),
       );
 }
+
+/// Lowercases a heading for use inside a sentence, but leaves names such as CPU and GitHub alone.
+String inSentence(String heading) => heading
+    .split(' ')
+    .map((w) => w.length > 1 && w.substring(1) != w.substring(1).toLowerCase() ? w : w.toLowerCase())
+    .join(' ');
 
 /// A name and its value.
 class DetailRow extends ConsumerStatefulWidget {
