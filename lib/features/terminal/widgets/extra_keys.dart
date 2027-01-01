@@ -64,6 +64,7 @@ class _Key extends StatelessWidget {
     final c = context.c, held = on ?? false;
     return Semantics(
       button: true,
+      enabled: true,
       label: label,
       toggled: on,
       excludeSemantics: true,

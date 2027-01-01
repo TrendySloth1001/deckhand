@@ -9,6 +9,7 @@ import '../data/input.dart';
 import '../data/terminal_session.dart';
 import '../data/terminals.dart';
 import 'extra_keys.dart';
+import 'soft_keyboard.dart';
 import 'terminal_colors.dart';
 
 /// Pastes the clipboard, asking first when it would run something.
@@ -51,6 +52,7 @@ class ShellView extends ConsumerStatefulWidget {
 
 class _ShellViewState extends ConsumerState<ShellView> {
   final _focus = FocusNode();
+  final _keyboard = GlobalKey<SoftKeyboardState>();
   bool _cleared = false;
   TerminalSession get _session => widget.session;
 
@@ -111,20 +113,28 @@ class _ShellViewState extends ConsumerState<ShellView> {
               removeTop: true,
               child: Semantics(
                 label: 'Terminal, ${_session.title}',
-                child: TerminalView(
-                  _session.terminal,
-                  controller: _session.controller,
+                child: SoftKeyboard(
+                  key: _keyboard,
+                  terminal: _session.terminal,
                   focusNode: _focus,
-                  autofocus: true,
-                  theme: terminalTheme(context.c),
-                  textStyle: TerminalStyle(fontFamily: AppText.mono, fontSize: size.toDouble()),
-                  // It has its own text size, which decides how many columns fit.
-                  textScaler: TextScaler.noScaling,
-                  padding: const EdgeInsets.all(6),
-                  deleteDetection: true,
-                  readOnly: _session.phase != ShellPhase.open,
-                  shortcuts: const {},
-                  onKeyEvent: _onKey,
+                  enabled: _session.phase == ShellPhase.open,
+                  child: TerminalView(
+                    _session.terminal,
+                    controller: _session.controller,
+                    focusNode: _focus,
+                    autofocus: true,
+                    theme: terminalTheme(context.c),
+                    textStyle: TerminalStyle(fontFamily: AppText.mono, fontSize: size.toDouble()),
+                    // It has its own text size, which decides how many columns fit.
+                    textScaler: TextScaler.noScaling,
+                    padding: const EdgeInsets.all(6),
+                    // xterm's own handling of the phone's keyboard repeats letters that are typed quickly.
+                    hardwareKeyboardOnly: true,
+                    onTapUp: (_, _) => _keyboard.currentState?.show(),
+                    readOnly: _session.phase != ShellPhase.open,
+                    shortcuts: const {},
+                    onKeyEvent: _onKey,
+                  ),
                 ),
               ),
             ),
