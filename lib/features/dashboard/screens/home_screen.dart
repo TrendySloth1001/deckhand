@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../ask/widgets/ask_card.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
@@ -51,6 +52,7 @@ class HomeScreen extends ConsumerWidget {
       onRefresh: () => _refresh(ref),
       children: [
         _Overview(onRetry: () => _refresh(ref)),
+        const AskBar(),
         if (running.isNotEmpty)
           AppSection(
             title: 'Deploying now',

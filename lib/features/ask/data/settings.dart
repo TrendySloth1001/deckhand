@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/json.dart';
+import '../../../core/auth/app_lock.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/storage/prefs.dart';
 import '../../../core/storage/secure_store.dart';
@@ -148,3 +149,57 @@ class AskUsageController extends Notifier<AskUsage> {
 }
 
 String dollars(double d) => d > 0 && d < 0.01 ? 'under \$0.01' : '\$${d.toStringAsFixed(2)}';
+
+/// What Ask may do besides reading. All of it is off until the person turns it on.
+enum AskPower {
+  apps('Start, stop and deploy', 'Deploy, restart, start or stop an app, database or service.'),
+  settings('Change limits and health checks', 'Set the memory or processor limit, or the health check of an app.'),
+  look(
+    'Commands that look',
+    'Run a command from a fixed list on a server, such as docker logs. None of them changes anything.',
+  ),
+  lookAlone(
+    "Don't ask before looking",
+    'Commands that only look run by themselves. Everything that changes something still waits for you.',
+  ),
+  repair(
+    'Commands that repair',
+    'Restart a container, or clear unused image layers and old build files. Never your data.',
+  );
+
+  const AskPower(this.title, this.about);
+  final String title, about;
+}
+
+final askPowersProvider = NotifierProvider<AskPowers, Set<AskPower>>(AskPowers.new);
+
+class AskPowers extends Notifier<Set<AskPower>> {
+  String? _id;
+
+  @override
+  Set<AskPower> build() {
+    _id = ref.watch(sessionProvider.select((s) => s.value?.active?.id));
+    if (_id == null) return const {};
+    final saved = ref.watch(prefsProvider).getStringList(AskStorage.powers(_id!)) ?? const [];
+    return {for (final n in saved) ?AskPower.values.asNameMap()[n]};
+  }
+
+  /// Turning something on needs the fingerprint. Turning it off never does.
+  Future<bool> set(AskPower p, bool on) async {
+    if (on && !await ref.read(appLockProvider.notifier).confirmNow('Let Ask: ${p.title}')) return false;
+    final next = {...state};
+    on ? next.add(p) : next.remove(p);
+    if (on && p == AskPower.lookAlone) next.add(AskPower.look);
+    if (!on && p == AskPower.look) next.remove(AskPower.lookAlone);
+    await _save(next);
+    return true;
+  }
+
+  Future<void> allOff() => _save(const {});
+
+  Future<void> _save(Set<AskPower> next) async {
+    if (_id == null) return;
+    await ref.read(prefsProvider).setStringList(AskStorage.powers(_id!), [for (final p in next) p.name]);
+    state = next;
+  }
+}

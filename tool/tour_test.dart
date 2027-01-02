@@ -82,6 +82,9 @@ final pages = <String>[
   for (final s in [
     'ask',
     'ask/settings',
+    'ask/controls',
+    'ask/history',
+    'ask/log',
     'appearance',
     'connections',
     'add-connection',

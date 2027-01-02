@@ -12,7 +12,7 @@ Deckhand is an unofficial project. It is not made by, or affiliated with, Coolif
 
 ## What it does
 
-- **Ask** (optional): Claude reads logs, deployments and server facts, and explains what is wrong, with the lines that prove it. It only reads, through a fixed list of checks. It needs your own Claude API key, and what it reads goes to Anthropic after likely secrets are hidden on the phone.
+- **Ask** (optional): a chat with Claude about your apps and servers. It reads logs, deployments and server facts through a fixed list of checks, and shows the lines that prove its answer. Actions and a short list of SSH commands are off until you turn them on, and each change waits for your fingerprint. It needs your own Claude API key, and what it reads goes to Anthropic after likely secrets are hidden on the phone.
 - **Home:** whether everything runs, what needs attention, your favourite apps, servers and recent activity
 - **Apps:** every app of every project on one page. Hold one to deploy, restart or open its logs
 - **Deploy from GitHub:** pick a repository and branch, set a domain, and follow the deployment

@@ -119,6 +119,14 @@ final containerStatesCommand = _inSh(
   "{{.State.FinishedAt}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}|{{.HostConfig.Memory}}' 2>/dev/null",
 );
 
+/// A command that was checked word by word elsewhere. Each word is quoted, so the shell gives none of them a meaning.
+String checkedCommand(List<String> words, {required int seconds}) {
+  final rest = words.skip(1).map(shellQuote).join(' ');
+  return words.first == 'docker'
+      ? _inSh('export LC_ALL=C; $_findDocker; exec timeout $seconds \$d docker $rest')
+      : _inSh('export LC_ALL=C; exec timeout $seconds ${shellQuote(words.first)} $rest');
+}
+
 String _keyText(String publicKey) {
   if (!_publicKey.hasMatch(publicKey)) throw const FormatException("This phone's key isn't valid.");
   return publicKey.split(' ').last;

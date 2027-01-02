@@ -117,7 +117,11 @@ class AskSetup extends ConsumerWidget {
           title: 'What it never gets',
           child: Column(
             children: [
-              fact(LucideIcons.x, 'The terminal, or any way to change something', no),
+              fact(
+                LucideIcons.x,
+                'A way to change anything without your OK. Actions are off until you turn them on',
+                no,
+              ),
               fact(LucideIcons.x, 'Your tokens and the values of variables', no),
               fact(LucideIcons.x, 'Anything you leave out below', no),
             ],

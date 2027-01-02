@@ -3,15 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../ui/ui.dart';
+import '../../shared_resource/shared_resource.dart';
 import '../data/claude.dart';
 import '../data/conversation.dart';
 import '../data/settings.dart';
 import '../data/subject.dart';
 import '../routes.dart';
 import '../widgets/answer_view.dart';
+import '../widgets/ask_mark.dart';
+import '../widgets/chat_items.dart';
+import '../widgets/composer.dart';
 import '../widgets/setup.dart';
 
-/// Questions about one thing, with room for more after each answer.
+/// The chat, about one thing or about everything.
 class AskScreen extends ConsumerStatefulWidget {
   const AskScreen(this.subject, {super.key, this.question});
   final AskSubject subject;
@@ -24,6 +28,9 @@ class AskScreen extends ConsumerStatefulWidget {
 
 class _AskScreenState extends ConsumerState<AskScreen> {
   final _text = TextEditingController(), _scroll = ScrollController();
+  ({String name, String uuid})? _about;
+
+  AskConversation get _chat => ref.read(askProvider(widget.subject).notifier);
 
   @override
   void initState() {
@@ -54,31 +61,75 @@ class _AskScreenState extends ConsumerState<AskScreen> {
     if (q.trim().isEmpty) return;
     FocusScope.of(context).unfocus();
     _text.clear();
-    ref.read(askProvider(widget.subject).notifier).ask(q);
+    // While Claude waits for an answer, this is that answer.
+    final open = ref.read(askProvider(widget.subject)).lastOrNull;
+    if (open != null && open.running) {
+      _chat.reply(q);
+      return;
+    }
+    final about = _about;
+    setState(() => _about = null);
+    _chat.ask(q, about: about);
   }
+
+  Future<void> _point() async {
+    final out = ref.read(leftOutProvider) ?? const {};
+    final List<ResourceItem> all;
+    try {
+      all = await ref.read(resourceItemsProvider.future);
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), tone: Tone.error);
+      return;
+    }
+    if (!mounted) return;
+    final options = [
+      for (final r in all)
+        if (!out.contains(r.uuid)) Option(r.uuid, r.name, help: '${r.type} · ${r.status.label}'),
+    ];
+    final picked = await pickOption(context, title: 'Ask about', options: options);
+    if (picked == null || !mounted) return;
+    setState(() => _about = (name: picked.label, uuid: picked.value));
+  }
+
+  void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !_scroll.hasClients) return;
+    _scroll.animateTo(
+      _scroll.position.maxScrollExtent,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? const Duration(milliseconds: 1)
+          : const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  });
 
   @override
   Widget build(BuildContext context) {
     final s = widget.subject, turns = ref.watch(askProvider(s)), ready = ref.watch(askReadyProvider);
-    final key = ref.watch(askKeyProvider), running = turns.lastOrNull?.running ?? false;
-    ref.listen(askProvider(s), (_, _) {
-      // The newest is at the end. Someone who scrolled up to read is left alone once the answer is there.
-      if (!running) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients && ref.read(askProvider(s)).length > 1) {
-          _scroll.animateTo(
-            _scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOut,
-          );
-        }
-      });
+    final key = ref.watch(askKeyProvider), last = turns.lastOrNull, running = last?.running ?? false;
+    final prompt = running
+        ? switch (last!.items.lastOrNull) {
+            final AskPrompt p when p.open => p,
+            _ => null,
+          }
+        : null;
+    ref.listen(askProvider(s), (before, now) {
+      // The newest is at the end. Once the answer is there, reading starts at its beginning.
+      final t = now.lastOrNull;
+      if (t != null && (t.running || t.error != null) && (now.length > 1 || t.waiting)) _toEnd();
     });
+    final all = s.kind == SubjectKind.everything;
     return AppPage(
       title: 'Ask',
-      subtitle: Text('About the ${s.kind.word} ${s.name}'),
+      subtitle: all ? null : Text('About the ${s.kind.word} ${s.name}'),
       actions: [
-        AppIconButton(LucideIcons.settings2, label: 'Ask settings', onPressed: () => context.push(AskPaths.settings)),
+        if (turns.isNotEmpty) AppIconButton(LucideIcons.squarePen, label: 'New chat', onPressed: () => _chat.clear()),
+        if (all)
+          AppIconButton(LucideIcons.history, label: 'Past questions', onPressed: () => context.push(AskPaths.history)),
+        AppIconButton(
+          LucideIcons.slidersHorizontal,
+          label: 'Controls and settings',
+          onPressed: () => context.push(AskPaths.settings),
+        ),
       ],
       body: Center(
         child: ConstrainedBox(
@@ -88,7 +139,7 @@ class _AskScreenState extends ConsumerState<AskScreen> {
               Expanded(
                 child: ListView(
                   controller: _scroll,
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
                   children: [
                     if (key.isLoading && !key.hasValue)
                       const SkeletonList()
@@ -98,49 +149,39 @@ class _AskScreenState extends ConsumerState<AskScreen> {
                       _Start(s, _ask),
                     if (ready)
                       for (final (i, t) in turns.indexed) ...[
-                        if (i > 0) const SizedBox(height: 20),
-                        _Turn(t, onRetry: i == turns.length - 1 ? () => _ask(t.question) : null),
+                        if (i > 0) const SizedBox(height: 28),
+                        _Turn(t, chat: _chat, last: i == turns.length - 1, onAsk: _ask),
                       ],
                   ],
                 ),
               ),
-              if (ready) _input(running),
+              if (ready)
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    child: Composer(
+                      controller: _text,
+                      hint: prompt != null ? 'Your answer' : (turns.isEmpty ? 'Ask anything' : 'Ask a follow-up'),
+                      acts: ref.watch(askPowersProvider).isNotEmpty,
+                      running: running,
+                      waiting: last?.waiting ?? false,
+                      canType: !running || prompt != null,
+                      onSend: () => _ask(_text.text),
+                      onStop: () => _chat.stop(),
+                      onControls: () => context.push(AskPaths.controls),
+                      onPoint: all && !running ? _point : null,
+                      about: _about?.name,
+                      onForget: () => setState(() => _about = null),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
       ),
     );
   }
-
-  Widget _input(bool running) => SafeArea(
-    top: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-      child: running
-          ? AppButton(
-              'Stop',
-              icon: LucideIcons.square,
-              expand: true,
-              onPressed: () {
-                ref.read(askProvider(widget.subject).notifier).stop();
-                return null;
-              },
-            )
-          : AppTextField(
-              label: null,
-              controller: _text,
-              hint: ref.read(askProvider(widget.subject)).isEmpty ? 'Ask a question' : 'Ask a follow-up',
-              action: TextInputAction.send,
-              onSubmitted: _ask,
-              suffix: AppIconButton(
-                LucideIcons.arrowUp,
-                label: 'Send',
-                color: context.c.accentText,
-                onPressed: () => _ask(_text.text),
-              ),
-            ),
-    ),
-  );
 }
 
 class _Start extends StatelessWidget {
@@ -151,120 +192,111 @@ class _Start extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: Gap.m,
     children: [
-      AppSection(
-        title: 'You could ask',
-        padded: false,
-        child: AppRows(
-          children: [
-            for (final q in subject.suggestions)
-              AppRow(leading: const RowIcon(LucideIcons.sparkles), title: q, onTap: () => onAsk(q)),
-          ],
-        ),
+      const SizedBox(height: 20),
+      const Center(child: AskMark(size: 64)),
+      const SizedBox(height: 16),
+      Text('What do you want to know?', textAlign: TextAlign.center, style: context.t.page),
+      const SizedBox(height: 6),
+      Text(
+        subject.kind == SubjectKind.everything
+            ? 'About your apps, databases and servers'
+            : 'About the ${subject.kind.word} ${subject.name}',
+        textAlign: TextAlign.center,
+        style: context.t.dim,
       ),
-      Text('It only reads. Each question is billed to your Claude account.', style: context.t.caption),
+      const SizedBox(height: 24),
+      for (final q in subject.suggestions)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: StarterCard(q, onTap: () => onAsk(q)),
+        ),
+      const SizedBox(height: 4),
+      Text('Each question is billed to your Claude account.', textAlign: TextAlign.center, style: context.t.caption),
     ],
   );
 }
 
 class _Turn extends StatelessWidget {
-  const _Turn(this.turn, {this.onRetry});
+  const _Turn(this.turn, {required this.chat, required this.last, required this.onAsk});
   final AskTurn turn;
-  final VoidCallback? onRetry;
+  final AskConversation chat;
+  final bool last;
+  final ValueChanged<String> onAsk;
+
+  /// Steps that follow each other stand together.
+  List<Widget> _items() {
+    final out = <Widget>[];
+    var steps = <AskStep>[];
+    void flush() {
+      if (steps.isEmpty) return;
+      // What was hidden is counted for the whole question, so it is told once.
+      final first = !out.any((w) => w is ReadSteps);
+      out.add(ReadSteps(steps, key: ValueKey(steps.first.id), open: turn.running, hidden: first ? turn.hidden : 0));
+      steps = [];
+    }
+
+    for (final i in turn.items) {
+      switch (i) {
+        case AskStep():
+          steps.add(i);
+        case AskProposal():
+          flush();
+          out.add(ProposalCard(i, key: ValueKey(i.id), chat: chat));
+        case AskPrompt():
+          flush();
+          out.add(PromptCard(i, key: ValueKey(i.id), onReply: chat.reply));
+      }
+    }
+    flush();
+    return out;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final t = turn, c = context.c;
+    final t = turn;
+    final reading = t.items.any((i) => i is AskStep && i.state == CheckState.running);
+    final acting = t.items.any((i) => i is AskProposal && i.state == ProposalState.running);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: Gap.m,
+      spacing: 14,
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: FractionallySizedBox(
-            widthFactor: 0.88,
-            alignment: Alignment.centerRight,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                decoration: BoxDecoration(
-                  color: c.control,
-                  border: Border.all(color: c.controlBorder),
-                  borderRadius: context.look.round(Gap.radiusCard),
+        QuestionBubble(t),
+        FromClaude(
+          busy: t.running && !t.waiting,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              if (t.running)
+                Semantics(
+                  liveRegion: true,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      t.waiting
+                          ? 'Waiting for you'
+                          : acting
+                          ? 'Doing it'
+                          : reading
+                          ? 'Checking'
+                          : t.items.isEmpty
+                          ? 'Deciding what to read'
+                          : 'Thinking',
+                      style: context.t.dim.copyWith(fontWeight: FontWeight.w500),
+                    ),
+                  ),
                 ),
-                child: Text(t.question, style: context.t.body.copyWith(fontWeight: FontWeight.w500)),
-              ),
-            ),
-          ),
-        ),
-        if (t.running || t.steps.isNotEmpty) _Steps(t),
-        if (t.answer case final a?) AnswerView(a, footer: 'About ${dollars(t.cost)}'),
-        if (t.error case final e?) _Problem(e, onRetry),
-      ],
-    );
-  }
-}
-
-/// What is being read, as it happens.
-class _Steps extends StatelessWidget {
-  const _Steps(this.turn);
-  final AskTurn turn;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.c, t = context.t;
-    final thinking = turn.running && turn.steps.every((s) => s.state != CheckState.running);
-    Widget row(Widget icon, String text, {String? below}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: SizedBox.square(dimension: 16, child: icon),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(text, style: t.dim.copyWith(color: c.fg)),
-                if (below != null) Text(below, style: t.caption),
+              ..._items(),
+              if (t.answer case final a?) ...[
+                AnswerView(a, cost: t.cost),
+                if (last && a.next.isNotEmpty) Choices(a.next, onTap: onAsk),
               ],
-            ),
+              if (t.error case final e?) _Problem(e, last ? () => onAsk(t.question) : null),
+            ],
           ),
-        ],
-      ),
-    );
-    final spinner = CircularProgressIndicator(strokeWidth: 2, color: c.accentText);
-    return Semantics(
-      liveRegion: turn.running,
-      child: AppSection(
-        title: turn.running ? 'Checking' : 'What it read',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final s in turn.steps)
-              row(
-                switch (s.state) {
-                  CheckState.running => spinner,
-                  CheckState.done => Icon(LucideIcons.check, size: 16, color: Tone.success.of(c)),
-                  CheckState.failed => Icon(LucideIcons.circleSlash, size: 16, color: Tone.warning.of(c)),
-                },
-                s.title,
-                below: s.problem,
-              ),
-            if (thinking) row(spinner, turn.steps.isEmpty ? 'Deciding what to read' : 'Thinking'),
-            if (turn.hidden > 0)
-              row(
-                Icon(LucideIcons.eyeOff, size: 16, color: c.fgFaint),
-                'Likely secrets and personal details hidden: ${turn.hidden}',
-              ),
-          ],
         ),
-      ),
+      ],
     );
   }
 }

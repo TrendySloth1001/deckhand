@@ -118,6 +118,12 @@ class AppLock extends Notifier<AppLockState> {
     return ok;
   }
 
+  /// Asks every time, also right after another confirmation.
+  Future<bool> confirmNow(String reason) {
+    _confirmed = null;
+    return confirm(reason);
+  }
+
   Future<bool> _ask(String reason) async {
     _asking = true;
     final wasOpen = state == AppLockState.unlocked;

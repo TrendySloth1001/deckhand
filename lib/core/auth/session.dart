@@ -220,7 +220,9 @@ class SessionController extends AsyncNotifier<Session> {
     await _store.deleteAll('${SshSetupController.storagePrefix}$id.');
     await ref.read(prefsProvider).remove('favourites.$id');
     await ref.read(prefsProvider).remove(AskStorage.leftOut(id));
+    await ref.read(prefsProvider).remove(AskStorage.powers(id));
     await _store.delete(AskStorage.history(id));
+    await _store.delete(AskStorage.log(id));
     // Nothing needs the key any more, and without its private half it opens nothing.
     if (left.isEmpty) {
       await ref.read(phoneKeysProvider).forget();

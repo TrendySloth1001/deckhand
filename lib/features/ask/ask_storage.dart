@@ -4,6 +4,9 @@ abstract final class AskStorage {
   static const key = 'ask.key.v1';
   static String history(String connection) => 'ask.history.$connection';
 
+  static String log(String connection) => 'ask.log.$connection';
+
   /// In the plain settings: only ids, never a secret.
+  static String powers(String connection) => 'ask.powers.$connection';
   static String leftOut(String connection) => 'ask.leftOut.$connection';
 }

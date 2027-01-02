@@ -31,6 +31,13 @@ class AskSource {
   String get text => [for (final (i, l) in lines.indexed) '${i + 1}| $l'].join('\n');
 }
 
+/// A page of the app that an answer points to.
+@immutable
+class AskLink {
+  const AskLink(this.name, this.route);
+  final String name, route;
+}
+
 /// A check that couldn't be done, in words for both the person and the answer.
 class CheckException implements Exception {
   const CheckException(this.message);
@@ -178,16 +185,7 @@ class AskChecks {
         'server_usage' => _usage(of),
         _ => _specs(of),
       };
-      // The one way out: everything passes here, whatever it is.
-      final clean = [for (final l in redactor.lines(lines)) l.length > maxLine ? '${l.substring(0, maxLine)} …' : l];
-      final source = AskSource(
-        'S${sources.length + 1}',
-        redactor.line1(title == null ? check.title : '${check.title}, $title'),
-        clean,
-        route: route,
-      );
-      sources.add(source);
-      return source;
+      return keep(title == null ? check.title : '${check.title}, $title', lines, route: route);
     } on ApiException catch (e) {
       throw CheckException(switch (e.kind) {
         ApiErrorKind.forbidden =>
@@ -207,6 +205,52 @@ class AskChecks {
     }
   }
 
+  /// The one way out: everything that is read passes here, whatever it is.
+  AskSource keep(String title, List<String> lines, {String? route}) {
+    final source = AskSource('S${sources.length + 1}', redactor.line1(title), [
+      for (final l in redactor.lines(lines.length > maxLines + 10 ? _tail(lines) : lines))
+        l.length > maxLine ? '${l.substring(0, maxLine)} …' : l,
+    ], route: route);
+    sources.add(source);
+    return source;
+  }
+
+  /// Whose container this is. Containers that belong to nothing on the list, such as Coolify's own, are nobody's.
+  Future<ResourceRef> ownerOf(String container) async {
+    final r = (await _resources()).where((r) => container.contains(r.str('uuid')!)).firstOrNull;
+    if (r == null || (await namer())(container) == null) {
+      throw const CheckException(
+        'Only containers of your own apps, databases and services are allowed, and none that is left out.',
+      );
+    }
+    return resource(r.str('uuid')!);
+  }
+
+  /// What a setting is now, for showing next to the new value.
+  Future<String?> settingOf(ResourceRef r, String key) async => '${(await _object(r.api))[key] ?? ''}';
+
+  /// Drops every line that names something that is left out.
+  Future<List<String>> withoutLeftOut(List<String> lines) async {
+    final name = await namer();
+    return [
+      for (final l in lines)
+        if (name(l) != null) l,
+    ];
+  }
+
+  /// Something to open from an answer. Null when there is no such thing, or it is left out.
+  AskLink? link(String uuid) {
+    if (leftOut.contains(uuid)) return null;
+    if (_all?.where((r) => r.str('uuid') == uuid).firstOrNull case final j?) {
+      final r = ResourceRef(kind: _kindOf(j), uuid: uuid, name: j.str('name') ?? 'Resource');
+      return AskLink(r.name, resourceRouteOf(r));
+    }
+    if (_servers?.where((s) => s.str('uuid') == uuid).firstOrNull case final s?) {
+      return AskLink(s.str('name') ?? 'Server', Routes.server(uuid));
+    }
+    return null;
+  }
+
   Future<List<Json>> _resources() async => _all ??= [
     for (final j in jsonList(await _access.get('/resources')))
       if (j.str('uuid') != null) j,
@@ -217,14 +261,14 @@ class AskChecks {
   static ResourceKind _kindOf(Json j) => ResourceItem.fromJson(j, j.str('type') ?? 'application').kind;
 
   /// Only what is on the list and not left out.
-  Future<ResourceRef> _resource(String uuid) async {
+  Future<ResourceRef> resource(String uuid) async {
     if (leftOut.contains(uuid)) throw const CheckException('The owner left this one out. It is never read.');
     final j = (await _resources()).where((r) => r.str('uuid') == uuid).firstOrNull;
     if (j == null) throw const CheckException('There is no app, database or service with this uuid.');
     return ResourceRef(kind: _kindOf(j), uuid: uuid, name: j.str('name') ?? 'Resource');
   }
 
-  Future<String> _server(String uuid) async {
+  Future<String> server(String uuid) async {
     final j = (await _serverList()).where((s) => s.str('uuid') == uuid).firstOrNull;
     if (j == null) throw const CheckException('There is no server with this uuid.');
     return j.str('name') ?? 'Server';
@@ -237,7 +281,7 @@ class AskChecks {
       };
 
   /// Before a log is read, its secrets are looked up so that they can be hidden. If that fails, nothing is sent.
-  Future<void> _learn(ResourceRef r) async {
+  Future<void> learn(ResourceRef r) async {
     if (!_learned.add(r.uuid)) return;
     try {
       final j = await _object(r.api);
@@ -297,8 +341,8 @@ class AskChecks {
   ];
 
   Future<(List<String>, String?, String?)> _details(String uuid) async {
-    final r = await _resource(uuid);
-    await _learn(r);
+    final r = await resource(uuid);
+    await learn(r);
     final j = await _object(r.api);
     return (
       [
@@ -315,7 +359,7 @@ class AskChecks {
   }
 
   Future<(List<String>, String?, String?)> _deployments(String uuid) async {
-    final r = await _resource(uuid);
+    final r = await resource(uuid);
     if (r.kind != ResourceKind.application) throw const CheckException('Only apps have deployments.');
     final j = await _object('/deployments/applications/$uuid', query: {'skip': 0, 'take': 10});
     return (
@@ -338,13 +382,13 @@ class AskChecks {
     if (d.appUuid == null) {
       throw const CheckException("It isn't clear which app this deployment belongs to, so it wasn't read.");
     }
-    final r = await _resource(d.appUuid!);
+    final r = await resource(d.appUuid!);
     if (!j.containsKey('logs')) {
       throw const CheckException(
         'The Coolify token on this phone may not read logs. They need the read:sensitive permission.',
       );
     }
-    await _learn(r);
+    await learn(r);
     return (
       [
         'status: ${d.status}, started ${dateTime(d.createdAt)}, took ${duration(d.took)}, ${d.what}',
@@ -364,8 +408,8 @@ class AskChecks {
   }
 
   Future<(List<String>, String?, String?)> _runtimeLog(String uuid) async {
-    final r = await _resource(uuid);
-    await _learn(r);
+    final r = await resource(uuid);
+    await learn(r);
     final lines = <String>[];
     if (r.kind == ResourceKind.service) {
       // A service has a log for each part.
@@ -398,13 +442,13 @@ class AskChecks {
   }
 
   Future<(List<String>, String?, String?)> _variables(String uuid) async {
-    final r = await _resource(uuid);
+    final r = await resource(uuid);
     final names = {for (final e in jsonList(await _access.get(EnvScope.resource(r).path))) ?e.str('key')};
     return (names.isEmpty ? ['(no variables)'] : names.toList(), r.name, resourceRouteOf(r, tab: 'environment'));
   }
 
   /// Containers of something that was left out don't show up at all.
-  Future<String? Function(String container)> _namer() async {
+  Future<String? Function(String container)> namer() async {
     final all = await _resources();
     final out = [
       for (final r in all)
@@ -424,7 +468,7 @@ class AskChecks {
   }
 
   Future<(List<String>, String?, String?)> _containers(String uuid) async {
-    final name = await _server(uuid), of = await _namer();
+    final name = await server(uuid), of = await namer();
     final r = await _access.run(uuid, containerStatesCommand);
     final row = RegExp(
       r'^/?([A-Za-z0-9][\w.-]*)\|([a-z]+)\|(-?\d+)\|(true|false)\|(\d+)\|([0-9TZ:.+-]+)\|([0-9TZ:.+-]+)\|([a-z]*)\|(\d+)$',
@@ -456,7 +500,7 @@ class AskChecks {
   }
 
   Future<(List<String>, String?, String?)> _usage(String uuid) async {
-    final name = await _server(uuid), of = await _namer();
+    final name = await server(uuid), of = await namer();
     final u = parseServerUsage(
       (await _access.run(uuid, serverUsageCommand(twice: true))).stdout,
       at: DateTime.now(),
@@ -482,7 +526,7 @@ class AskChecks {
   }
 
   Future<(List<String>, String?, String?)> _specs(String uuid) async {
-    final name = await _server(uuid);
+    final name = await server(uuid);
     final s = parseSystemSpecs((await _access.run(uuid, systemSpecsCommand)).stdout);
     return (
       [

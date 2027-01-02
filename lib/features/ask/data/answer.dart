@@ -28,7 +28,18 @@ class Evidence {
   Json toJson() => {'source': source, 'line': line, 'text': text, 'route': ?route, 'around': around, 'first': first};
 }
 
-enum Sureness { sure, likely, unclear }
+/// One bar or number in an answer.
+@immutable
+class Figure {
+  const Figure(this.label, this.value, this.share);
+  final String label, value;
+
+  /// Out of 100, or null when it is no part of anything.
+  final int? share;
+}
+
+/// Info is for an answer that explains no problem.
+enum Sureness { sure, likely, unclear, info }
 
 @immutable
 class AskAnswer {
@@ -38,6 +49,9 @@ class AskAnswer {
     this.sureness = Sureness.likely,
     this.evidence = const [],
     this.steps = const [],
+    this.figures = const [],
+    this.links = const [],
+    this.next = const [],
   });
 
   AskAnswer.fromJson(Json j)
@@ -47,12 +61,19 @@ class AskAnswer {
         sureness: Sureness.values.asNameMap()[j.str('sureness')] ?? Sureness.unclear,
         evidence: [for (final e in j.objects('evidence')) Evidence.fromJson(e)],
         steps: [for (final s in j['steps'] is List ? j['steps'] as List : const []) '$s'],
+        figures: _figures(j),
+        links: [for (final l in j.objects('links')) AskLink(l.str('name') ?? '', l.str('route') ?? '/')],
       );
 
   final String title, cause;
   final Sureness sureness;
   final List<Evidence> evidence;
   final List<String> steps;
+  final List<Figure> figures;
+  final List<AskLink> links;
+
+  /// What could be asked next.
+  final List<String> next;
 
   Json toJson() => {
     'title': title,
@@ -60,6 +81,12 @@ class AskAnswer {
     'sureness': sureness.name,
     'evidence': [for (final e in evidence) e.toJson()],
     'steps': steps,
+    'figures': [
+      for (final f in figures) {'label': f.label, 'value': f.value, 'share': f.share ?? -1},
+    ],
+    'links': [
+      for (final l in links) {'name': l.name, 'route': l.route},
+    ],
   };
 }
 
@@ -72,7 +99,8 @@ const Json answerFormat = {
       'cause': {'type': 'string', 'description': 'One to four plain sentences that explain it.'},
       'sureness': {
         'type': 'string',
-        'enum': ['sure', 'likely', 'unclear'],
+        'enum': ['sure', 'likely', 'unclear', 'info'],
+        'description': 'info when the question is not about a problem',
       },
       'evidence': {
         'type': 'array',
@@ -92,14 +120,47 @@ const Json answerFormat = {
         'description': 'Up to five things the person can do, in order. Empty if nothing is needed.',
         'items': {'type': 'string'},
       },
+      'figures': {
+        'type': 'array',
+        'description': 'Up to eight numbers worth seeing as bars, such as memory per app. Otherwise empty.',
+        'items': {
+          'type': 'object',
+          'properties': {
+            'label': {'type': 'string'},
+            'value': {'type': 'string', 'description': 'Such as 1.2 GB'},
+            'share': {'type': 'integer', 'description': '0 to 100, or -1 when it is no part of a whole'},
+          },
+          'required': ['label', 'value', 'share'],
+          'additionalProperties': false,
+        },
+      },
+      'links': {
+        'type': 'array',
+        'description': 'The uuids of up to three apps, databases, services or servers that the answer is about.',
+        'items': {'type': 'string'},
+      },
+      'next': {
+        'type': 'array',
+        'description': 'Up to three short questions that the owner may want to ask next, in their words.',
+        'items': {'type': 'string'},
+      },
     },
-    'required': ['title', 'cause', 'sureness', 'evidence', 'steps'],
+    'required': ['title', 'cause', 'sureness', 'evidence', 'steps', 'figures', 'links', 'next'],
     'additionalProperties': false,
   },
 };
 
 /// Null when it isn't an answer in the asked form. Evidence that points at nothing is dropped.
-AskAnswer? readAnswer(String text, List<AskSource> sources) {
+List<Figure> _figures(Json j) => [
+  for (final f in j.objects('figures').take(8))
+    if (f.str('label') != null)
+      Figure(f.str('label')!, f.str('value') ?? '', switch (f.integer('share')) {
+        final int s when s >= 0 && s <= 100 => s,
+        _ => null,
+      }),
+];
+
+AskAnswer? readAnswer(String text, List<AskSource> sources, {AskLink? Function(String uuid)? link}) {
   final Object? j;
   try {
     j = jsonDecode(text);
@@ -122,6 +183,12 @@ AskAnswer? readAnswer(String text, List<AskSource> sources) {
     steps: [
       for (final s in a['steps'] is List ? (a['steps'] as List).take(8) : const [])
         if ('$s'.trim().isNotEmpty) '$s'.trim(),
+    ],
+    figures: _figures(a),
+    links: [for (final u in a['links'] is List ? (a['links'] as List).take(3) : const []) ?link?.call('$u')],
+    next: [
+      for (final n in a['next'] is List ? (a['next'] as List).take(3) : const [])
+        if ('$n'.trim().isNotEmpty && '$n'.length <= 120) '$n'.trim(),
     ],
   );
 }

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/format/format.dart';
 import '../../../ui/ui.dart';
 import '../../shared_resource/shared_resource.dart';
 import '../data/claude.dart';
 import '../data/settings.dart';
+import '../routes.dart';
+import '../widgets/look.dart';
 import '../widgets/setup.dart';
 
 class AskSettingsScreen extends ConsumerWidget {
@@ -15,10 +18,31 @@ class AskSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final key = ref.watch(askKeyProvider).value, s = ref.watch(askSettingsProvider), used = ref.watch(askUsageProvider);
     final out = ref.watch(leftOutProvider), names = ref.watch(resourcesOnceProvider).value ?? const {};
+    final powers = ref.watch(askPowersProvider).length;
     return AppPage(
       title: 'Ask settings',
       narrow: true,
       children: [
+        AppSection(
+          title: 'Controls',
+          padded: false,
+          child: AppRows(
+            children: [
+              AppRow(
+                leading: const TintIcon(LucideIcons.shieldCheck),
+                title: 'What Ask may do',
+                subtitle: Text(powers == 0 ? 'Only reads. Everything else is off.' : '$powers turned on, with your OK'),
+                onTap: () => context.push(AskPaths.controls),
+              ),
+              AppRow(
+                leading: const TintIcon(LucideIcons.listChecks),
+                title: 'What Ask did',
+                subtitle: const Text('Every action after your OK'),
+                onTap: () => context.push(AskPaths.log),
+              ),
+            ],
+          ),
+        ),
         AppSection(
           title: 'Claude API key',
           actions: [AppButton(key == null ? 'Add' : 'Replace', onPressed: () => editKey(context, ref))],

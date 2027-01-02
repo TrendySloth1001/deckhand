@@ -136,12 +136,22 @@ List<Json> says(Json answer) => stream([
   {'type': 'text', 'text': jsonEncode(answer)},
 ], 'end_turn');
 
-Json answer({String title = 'The build script is missing', List<(String, int)> evidence = const []}) => {
+Json answer({
+  String title = 'The build script is missing',
+  List<(String, int)> evidence = const [],
+  List<String> links = const [],
+}) => {
   'title': title,
   'cause': 'The last change took the build script out of package.json, so the build has nothing to run.',
   'sureness': 'sure',
   'evidence': [
     for (final (s, l) in evidence) {'source': s, 'line': l},
   ],
+  'figures': [
+    {'label': 'Storefront', 'value': '1.2 GB', 'share': 82},
+    {'label': 'Newsletter', 'value': '300 MB', 'share': 20},
+  ],
+  'links': links,
+  'next': ['How do I prevent this?'],
   'steps': ['Put the build script back in package.json and push it.', 'Open the app here and tap Redeploy.'],
 };

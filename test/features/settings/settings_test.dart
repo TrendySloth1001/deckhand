@@ -151,6 +151,9 @@ void main() {
       expect(app.read(homeLayoutProvider).shown, [HomePart.servers, HomePart.apps, HomePart.recent]);
       app.read(routerProvider).go(Routes.home);
       await settle(tester);
+      // What is below the screen isn't built yet.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+      await settle(tester, rounds: 3);
       final servers = tester.getTopLeft(find.text('Servers').last).dy,
           apps = tester.getTopLeft(find.text('See all').first).dy;
       expect(servers, lessThan(apps));

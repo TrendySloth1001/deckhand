@@ -106,7 +106,7 @@ void main() {
     final past = b.app.read(askHistoryProvider).value!.single;
     expect(past.answer.evidence, hasLength(1));
 
-    await b.go(AskPaths.home);
+    await b.go(AskPaths.history);
     await b.tap('The build script is missing');
     expect(find.text('What to do'), findsOneWidget);
     await b.tap(find.byTooltip('Delete this question'));
@@ -149,8 +149,8 @@ void main() {
     final s = AskSubject(SubjectKind.application, shop, 'Storefront');
     await b.go(Routes.application(shop));
     await b.tap("What's wrong?");
-    await wait(b, () => find.text('Stop').evaluate().isNotEmpty);
-    await b.tap('Stop');
+    await wait(b, () => find.byTooltip('Stop').evaluate().isNotEmpty);
+    await b.tap(find.byTooltip('Stop'));
     expect(find.text('You stopped this question.'), findsOneWidget);
     await b.tap('Ask again');
     await wait(b, () => b.app.read(askProvider(s)).lastOrNull?.answer != null);

@@ -6,34 +6,29 @@ import '../../../core/format/format.dart';
 import '../../../ui/ui.dart';
 import '../data/history.dart';
 import '../routes.dart';
-import '../widgets/setup.dart';
 
-/// Past questions, and the way to the settings.
-class AskHomeScreen extends ConsumerWidget {
-  const AskHomeScreen({super.key});
+/// What was asked before.
+class AskHistoryScreen extends ConsumerWidget {
+  const AskHistoryScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final past = ref.watch(askHistoryProvider).value ?? const <PastQuestion>[], ready = ref.watch(askReadyProvider);
+    final past = ref.watch(askHistoryProvider).value ?? const <PastQuestion>[];
     return AppPage(
-      title: 'Ask',
+      title: 'Past questions',
       narrow: true,
-      actions: [
-        AppIconButton(LucideIcons.settings2, label: 'Ask settings', onPressed: () => context.push(AskPaths.settings)),
-      ],
       children: [
-        if (!ready) const AskSetup(),
         if (past.isEmpty)
           const AppSection(
             child: EmptyState(
-              icon: LucideIcons.sparkles,
+              icon: LucideIcons.messagesSquare,
               title: 'No questions yet',
-              text: 'Open an app, a database, a server or a deployment, and ask from there.',
+              text: 'Your answers are kept here.',
             ),
           )
         else ...[
           AppSection(
-            title: 'Past questions',
+            title: 'Newest first',
             subtitle: 'Kept only on this phone',
             padded: false,
             child: AppRows(
