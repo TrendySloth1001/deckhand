@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/app_lock.dart';
 import '../../../ui/ui.dart';
 import '../data/database.dart';
 import 'confirm.dart';
@@ -29,6 +30,9 @@ class PublicAccessSection extends ConsumerWidget {
               'Anyone can try to log in to ${db.name} on port ${values['public_port']}. Only its password protects the data. Use a strong one, and close access again when you are done.',
           button: 'Make public',
         );
+        if (!await ref.read(appLockProvider.notifier).confirm('Make ${db.name} public')) {
+          throw const FormatException('Nothing was saved.');
+        }
         await ref.read(databaseRepositoryProvider).update(db.uuid, {...values, 'is_public': true});
       },
     );

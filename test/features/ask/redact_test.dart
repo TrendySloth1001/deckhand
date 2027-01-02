@@ -33,6 +33,19 @@ void main() {
     'PASSWORD=\x1B[1m$secret\x1B[0m',
     'otp=$secret',
     'X-Auth-Token: $secret',
+    'SMTP_PASS=$secret',
+    'DB_PASS: $secret',
+    'smtpPass: "$secret"',
+    '{"pass":"$secret"}',
+    'HASH_SALT=$secret',
+    'SIGNING_KEY=$secret',
+    'MASTER_KEY=$secret',
+    'The password is $secret-1',
+    'mysql -u shop -p$secret-1 shop',
+    'redis-cli -h cache -a $secret',
+    'client_secret%3D$secret',
+    'https://hooks.slack.com/services/T0/B0/$secret',
+    'GET /reset-password/$secret',
   ]) {
     test('hides the secret in ${line.replaceAll('\x1B', '^')}', () => expect(clean(line), isNot(contains('Hunter2'))));
   }
@@ -112,5 +125,35 @@ void main() {
       clean(s);
     }
     expect(w.elapsedMilliseconds, lessThan(4000));
+  });
+
+  test('hides codes sent to people', () {
+    for (final l in ['OTP for asha is 482913', 'Your code is 482913', '482913 is your code', 'USER_PIN=482913']) {
+      expect(clean(l), isNot(contains('482913')), reason: l);
+    }
+  });
+
+  test('what explains a problem stays readable', () {
+    for (final l in [
+      'password is incorrect',
+      'exit code is 137',
+      'error code: 1045',
+      'passed: 12 tests',
+      'bypass=on',
+      'spinning=3',
+      'primary_key=orders_pkey',
+      'GET /verify/now 404',
+      'docker run -p 80:80 shop',
+    ]) {
+      expect(clean(l), l);
+    }
+  });
+
+  test('a hostile log cannot keep the app busy', () {
+    final watch = Stopwatch()..start();
+    for (final s in ['a' * 4000, 'token' * 800, 'pass is ' * 500, 'mysql ' * 600, '/reset/' * 570, 'password ' * 400]) {
+      Redactor().lines(List.filled(50, s));
+    }
+    expect(watch.elapsed, lessThan(const Duration(seconds: 6)));
   });
 }

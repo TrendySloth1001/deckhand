@@ -9,7 +9,11 @@ const hiddenMark = '[hidden]';
 
 const _secretWords =
     r'passw(?:or)?d|passwd|passphrase|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|encryption[_-]?key|app[_-]?key'
-    r'|credential|cookie|session[_-]?id|jwt|signature|otp|cvv|dsn|auth(?!or)';
+    r'|credential|cookie|session[_-]?id|jwt|signature|otp|cvv|dsn|auth(?!or)'
+    // Short words only on their own, or `bypass` and `spinning` would count.
+    r'|(?<!by|com|tres|sur|en)pass(?:code)?(?![a-z])|(?<![a-z])(?:pin|salt|pepper)(?![a-z])'
+    r'|(?:sign(?:ing)?|master|hmac|webhook|licen[cs]e|service|server|client|deploy|ssh|account|storage|shared)[_-]?key(?![a-z])'
+    r'|webhook[_-]?url|connection[_-]?string';
 final _secretName = RegExp(_secretWords, caseSensitive: false);
 
 /// A name such as `DB_PASSWORD`, whose value must never be sent.
@@ -50,18 +54,38 @@ final _named = [
   ),
   // NAME=value, name: value and "name": "value", also with escaped quotes.
   RegExp(
-    r'([\w.-]{0,60}(?:' +
+    r'((?:' +
         _secretWords +
         r')[\w.-]{0,60}(?:\\?["'
             "'"
-            r'])?\s*(?:=>|:|=)\s*)(\\?"(?:[^"\\]|\\[^"])*\\?"|'
+            r'])?\s*(?:=>|:|=|%3[ad])\s*)(\\?"(?:[^"\\]|\\[^"])*\\?"|'
             "'[^']*'"
             r'|[^\s,;&}]+)',
     caseSensitive: false,
   ),
+  // In a sentence. Only with a digit, so that "password is wrong" can still be read.
+  RegExp(
+    r'(\b(?:password|passcode|otp|pin|token|secret)\b[^=:\n]{0,40}?\b(?:is|was)\s+["'
+    "'"
+    r']?)((?=\S*\d)\S{4,})',
+    caseSensitive: false,
+  ),
+  RegExp(r'(\bcode(?: is|:)?\s+)(\d{6,8}\b)', caseSensitive: false),
+  // Programs that take a password without a name.
+  RegExp(r'(\b(?:mysql|mariadb)[\w-]*\s(?:[^\n]{0,200}?\s)?-p)([^\s]+)'),
+  RegExp(r'(\bredis-cli\s(?:[^\n]{0,200}?\s)?-a\s+)([^\s]+)'),
+  // Addresses that are themselves the key.
+  RegExp(
+    r'(\b(?:hooks\.slack\.com/(?:services|workflows)/|discord(?:app)?\.com/api/webhooks/|api\.telegram\.org/bot))([^\s"]+)',
+    caseSensitive: false,
+  ),
+  RegExp(r'(/(?:reset|verify|invite|magic|confirm|activate)[\w-]{0,30}/)([\w.~-]{8,})', caseSensitive: false),
 ];
 
 final _shapes = [
+  RegExp(r'\b\d{4,8}(?= is your\b)'),
+  // A Telegram bot.
+  RegExp(r'\b\d{8,10}:AA[A-Za-z0-9_-]{30,}'),
   // Keys with a known beginning.
   RegExp(
     r'\b(?:sk|pk|rk|whsec|rzp|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abeoprs]|npm|dop_v1|hf|re|SG|AKIA|ASIA|AIza|ya29)[-_.]?[A-Za-z0-9][A-Za-z0-9_.-]{13,}',

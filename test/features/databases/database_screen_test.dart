@@ -108,6 +108,17 @@ void main() {
     expect((await call(tester, mock, '/databases/$_redis'))['is_public'], isFalse);
   });
 
+  appTest('without the fingerprint a database stays private', (tester) async {
+    final mock = await startMock(tester);
+    final auth = watchLock(await open(tester, mock, Routes.database(_redis)))..allow = false;
+    await tap(tester, button('Make public'));
+    await type(tester, 'Public port', '56379');
+    await tap(tester, button('Continue'));
+    await tap(tester, button('Make public').last, rounds: 20);
+    expect(auth.asked, 1);
+    expect((await call(tester, mock, '/databases/$_redis'))['is_public'], isFalse);
+  });
+
   appTest('edits settings, and sends a configuration file that arrives as written', (tester) async {
     final mock = await startMock(tester);
     await open(tester, mock, Routes.database(_postgres, tab: 'settings'));

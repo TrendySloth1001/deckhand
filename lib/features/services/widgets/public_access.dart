@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/app_lock.dart';
 import '../../../core/api/json.dart';
 import '../../../ui/ui.dart';
 import '../data/part_fields.dart';
@@ -33,7 +34,9 @@ class PartPublicAccess extends ConsumerWidget {
           button: 'Make public',
           danger: true,
         );
-        if (sure == null) throw const FormatException('Nothing was saved.');
+        if (sure == null || !await ref.read(appLockProvider.notifier).confirm('Make ${part.name} public')) {
+          throw const FormatException('Nothing was saved.');
+        }
         await ref.read(servicesProvider).updatePart(part.key, {...values, 'is_public': true});
       },
     );
