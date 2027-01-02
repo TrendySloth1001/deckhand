@@ -12,6 +12,7 @@ import 'package:deckhand/core/storage/secure_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/mock/mock_coolify.dart';
@@ -94,6 +95,7 @@ void terminalTest(
   Size size = const Size(390, 844),
   double textScale = 1,
   Brightness brightness = Brightness.light,
+  List<Override> overrides = const [],
 }) => testWidgets(name, (tester) async {
   final mock = (await tester.runAsync(() => MockCoolify.start(speed: 50)))!;
   addTearDown(() => tester.runAsync(mock.stop));
@@ -111,6 +113,7 @@ void terminalTest(
       secureStoreProvider.overrideWithValue(first.read(secureStoreProvider)),
       deviceAuthProvider.overrideWithValue(gate),
       appLockProvider.overrideWith(AlwaysAsks.new),
+      ...overrides,
       sshConnectorProvider.overrideWithValue(ssh),
       askPlaceProvider.overrideWithValue((host) async {
         placesAsked.add(host);

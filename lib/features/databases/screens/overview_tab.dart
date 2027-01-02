@@ -6,6 +6,8 @@ import '../../../core/api/json.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../ask/data/subject.dart';
+import '../../ask/widgets/ask_card.dart';
 import '../data/database.dart';
 import '../data/engine.dart';
 import '../widgets/confirm.dart';
@@ -22,6 +24,7 @@ class OverviewTab extends ConsumerWidget {
     spacing: Gap.m,
     children: [
       _Summary(db),
+      AskCard(AskSubject(SubjectKind.database, db.uuid, db.name)),
       SectionGrid([
         if (db.engine.network) _Connection(db),
         if (db.engine.network) PublicAccessSection(db),

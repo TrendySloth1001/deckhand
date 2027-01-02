@@ -111,6 +111,14 @@ final systemSpecsCommand = _inSh(
   ].join('; '),
 );
 
+/// How every container is doing, also the stopped ones. Only these fields are asked for, because the full answer
+/// of `docker inspect` holds the values of variables.
+final containerStatesCommand = _inSh(
+  "$_findDocker; \$d docker ps -aq | xargs -r \$d docker inspect -f "
+  "'{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{.RestartCount}}|{{.State.StartedAt}}|"
+  "{{.State.FinishedAt}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}|{{.HostConfig.Memory}}' 2>/dev/null",
+);
+
 String _keyText(String publicKey) {
   if (!_publicKey.hasMatch(publicKey)) throw const FormatException("This phone's key isn't valid.");
   return publicKey.split(' ').last;

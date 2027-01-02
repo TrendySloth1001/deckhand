@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../ask/data/subject.dart';
+import '../../ask/widgets/ask_card.dart';
 import '../data/deployments.dart';
 import '../widgets/deploy_actions.dart';
 import '../widgets/deployment_log.dart';
@@ -77,6 +79,11 @@ class _DeploymentScreenState extends ConsumerState<DeploymentScreen> {
                       expand: true,
                       onPressed: () => ref.invalidate(provider),
                     ),
+                  ),
+                if (d != null && d.failed && d.appUuid != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    child: AskCard(AskSubject(SubjectKind.deployment, d.uuid, d.appName, appUuid: d.appUuid, failed: true), short: true),
                   ),
                 Expanded(
                   child: sideBySide

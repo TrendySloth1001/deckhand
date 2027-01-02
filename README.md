@@ -12,6 +12,7 @@ Deckhand is an unofficial project. It is not made by, or affiliated with, Coolif
 
 ## What it does
 
+- **Ask** (optional): Claude reads logs, deployments and server facts, and explains what is wrong, with the lines that prove it. It only reads, through a fixed list of checks. It needs your own Claude API key, and what it reads goes to Anthropic after likely secrets are hidden on the phone.
 - **Home:** whether everything runs, what needs attention, your favourite apps, servers and recent activity
 - **Apps:** every app of every project on one page. Hold one to deploy, restart or open its logs
 - **Deploy from GitHub:** pick a repository and branch, set a domain, and follow the deployment
@@ -30,6 +31,8 @@ Settings always open as plain details. Editing happens behind an Edit button.
 - **API token.** Deckhand talks straight to your Coolify with a token you create there. There is no Deckhand server in between, and no tracking.
 - **SSH, for the terminal and live usage.** Coolify's API offers neither. The phone makes its own key, which you can replace at any time, and you allow it on your server if you want these features.
 - **Your apps' websites,** only to show their logos.
+- **ipwho.is,** only when you tap Find location on a server's System page.
+- **The Claude API,** only if you set up Ask, and only when you ask something.
 - Tokens and keys are kept in the phone's Keychain or Keystore. The app opens with a fingerprint, face or PIN.
 
 Some things are only possible on Coolify's website, such as creating API tokens, sign-in providers, and updating Coolify itself.

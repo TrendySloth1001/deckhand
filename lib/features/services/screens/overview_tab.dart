@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../ask/data/subject.dart';
+import '../../ask/widgets/ask_card.dart';
 import '../data/service.dart';
 import '../widgets/part_row.dart';
 import '../widgets/stack.dart';
@@ -53,6 +55,7 @@ class ServiceOverviewTab extends StatelessWidget {
             if (service.databases.isNotEmpty) Metric('Databases', service.databases.length),
           ],
         ),
+        AskCard(AskSubject(SubjectKind.service, service.uuid, service.name)),
         if (service.parts.isEmpty)
           const AppSection(
             title: 'Parts',

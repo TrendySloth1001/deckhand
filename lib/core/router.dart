@@ -9,6 +9,7 @@ import '../features/databases/routes.dart';
 import '../features/projects/routes.dart';
 import '../features/servers/routes.dart';
 import '../features/services/routes.dart';
+import '../features/ask/routes.dart';
 import '../features/settings/routes.dart';
 import '../features/shared_resource/routes.dart';
 import '../features/shell/app_shell.dart';
@@ -93,6 +94,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: Routes.addConnection, builder: (_, _) => const SignInScreen(adding: true)),
           ...sharedResourceRoutes,
           ...settingsRoutes,
+          ...askRoutes,
         ],
       ),
     ],

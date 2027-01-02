@@ -13,6 +13,7 @@ final _groups = <(String, List<_Link>)>[
   (
     'Monitoring',
     [
+      (title: 'Ask', icon: LucideIcons.sparkles, route: Routes.settings('ask')),
       (title: 'Vulnerabilities', icon: LucideIcons.shieldAlert, route: Routes.vulnerabilities),
       (title: 'Terminal', icon: LucideIcons.squareTerminal, route: Routes.terminal),
     ],

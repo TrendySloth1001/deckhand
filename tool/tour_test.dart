@@ -80,6 +80,8 @@ final pages = <String>[
   '/terminal/$_server/setup',
   Routes.more,
   for (final s in [
+    'ask',
+    'ask/settings',
     'appearance',
     'connections',
     'add-connection',

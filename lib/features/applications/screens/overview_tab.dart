@@ -7,6 +7,8 @@ import '../../../core/device/site_view.dart';
 import '../../../core/format/format.dart';
 import '../../../core/router.dart';
 import '../../../ui/ui.dart';
+import '../../ask/data/subject.dart';
+import '../../ask/widgets/ask_card.dart';
 import '../../shared_resource/widgets/app_logo.dart';
 import '../data/application.dart';
 import '../data/deployments.dart';
@@ -49,6 +51,7 @@ class OverviewTab extends ConsumerWidget {
             action: AppButton('Open logs', onPressed: () => onTab('logs')),
           ),
         _Top(app),
+        AskCard(AskSubject(SubjectKind.application, app.uuid, app.name)),
         shortcuts,
         AppGrid(
           minWidth: 420,

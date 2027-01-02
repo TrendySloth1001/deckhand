@@ -46,7 +46,7 @@ void main() {
   appTest('every row of the hub opens a page with the same name', (tester) async {
     final (app, _) = await start(tester, Routes.more, shape: (const Size(390, 4000), 1, Brightness.light));
     final rows = [for (final r in tester.widgetList<AppRow>(find.byType(AppRow))) r.title];
-    expect(rows, hasLength(22));
+    expect(rows, hasLength(23));
     for (final row in rows.skip(1)) {
       await tap(tester, find.text(row), rounds: 4);
       expect(app.read(routerProvider).state.uri.path, isNot(Routes.more), reason: row);

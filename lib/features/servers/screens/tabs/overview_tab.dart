@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/api/json.dart';
 import '../../../../core/format/format.dart';
 import '../../../../ui/ui.dart';
+import '../../../ask/data/subject.dart';
+import '../../../ask/widgets/ask_card.dart';
 import '../../data/items.dart';
 import '../../data/server.dart';
 import '../../data/servers_repository.dart';
@@ -32,6 +34,7 @@ class OverviewTab extends ConsumerWidget {
       if (server.disabled)
         const Callout('Coolify turned this server off because the plan allows fewer servers.', tone: Tone.warning),
       AppGrid(minWidth: 440, children: [_connection(context, ref), UsageSection(server.uuid)]),
+      AskCard(AskSubject(SubjectKind.server, server.uuid, server.name)),
       BusiestSection(server.uuid),
       AppGrid(
         minWidth: 440,

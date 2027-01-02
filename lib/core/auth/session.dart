@@ -13,6 +13,7 @@ import '../device/temp_files.dart';
 import '../ssh/old_keys.dart';
 import '../ssh/phone_key.dart';
 import '../ssh/ssh_setup.dart';
+import '../../features/ask/ask_storage.dart';
 import '../storage/prefs.dart';
 import '../storage/secure_store.dart';
 
@@ -218,9 +219,12 @@ class SessionController extends AsyncNotifier<Session> {
     // Addresses and fingerprints saved for its servers go too.
     await _store.deleteAll('${SshSetupController.storagePrefix}$id.');
     await ref.read(prefsProvider).remove('favourites.$id');
+    await ref.read(prefsProvider).remove(AskStorage.leftOut(id));
+    await _store.delete(AskStorage.history(id));
     // Nothing needs the key any more, and without its private half it opens nothing.
     if (left.isEmpty) {
       await ref.read(phoneKeysProvider).forget();
+      await _store.delete(AskStorage.key);
       ref.invalidate(phoneKeysProvider);
     }
     unawaited(clearLogos());
